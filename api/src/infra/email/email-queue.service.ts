@@ -1,9 +1,13 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
-import { emailJobOptions } from '../job-options';
-import { JOB_SEND_KYC_STATUS, JOB_SEND_OTP, QUEUE_EMAIL } from '../queue-names';
-import type { EKycStatus } from '../../../common/enum/kyc.enum';
+import { emailJobOptions } from '../queue/job-options';
+import {
+  JOB_SEND_KYC_STATUS,
+  JOB_SEND_OTP,
+  QUEUE_EMAIL,
+} from '../queue/queue-names';
+import type { EKycStatus } from '../../common/enum/kyc.enum';
 import type { SendKycStatusJob, SendOtpJob } from './types/email-job.types';
 
 @Injectable()

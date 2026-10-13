@@ -6,7 +6,7 @@ import { EKycStatus } from '../../../common/enum/kyc.enum';
 import { KycSubmission } from '../entities/kyc-submission.entity';
 import { KycService } from '../kyc.service';
 import { KYC_SYSTEM_ACTOR } from '../constants/kyc.constants';
-import { EmailQueueService } from '../../../infra/queue/email/email-queue.service';
+import { EmailQueueService } from '../../../infra/email/email-queue.service';
 
 /** Trạng thái đáng báo cho người dùng. DRAFT/PENDING thì chưa có gì để báo. */
 export const NOTIFIABLE = [

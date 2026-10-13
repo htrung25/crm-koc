@@ -4,22 +4,22 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Job } from 'bullmq';
 import { Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
-import { StorageLedgerService } from '../../../infra/storage/storage-ledger.service';
-import { StorageService } from '../../../infra/storage/storage.service';
-import { StorageGcService } from './storage-gc.service';
+import { StorageLedgerService } from '../storage-ledger.service';
+import { StorageService } from '../storage.service';
+import { StorageGcService } from '../storage-gc.service';
 import {
   STORAGE_PREFIX_PENDING,
   STORAGE_PREFIX_VERIFIED,
-} from '../../kyc/constants/kyc-storage.constants';
-import { KycDocument } from '../../kyc/entities/kyc-document.entity';
-import { repeatableJobOptions } from '../../../infra/queue/job-options';
+} from '../../../module/kyc/constants/kyc-storage.constants';
+import { KycDocument } from '../../../module/kyc/entities/kyc-document.entity';
+import { repeatableJobOptions } from '../../queue/job-options';
 import {
   JOB_PROMOTE_DOCUMENTS,
   JOB_SWEEP,
   QUEUE_STORAGE,
   SCHEDULER_SWEEP,
-} from '../../../infra/queue/queue-names';
-import type { PromoteDocumentsJob } from '../../../infra/queue/storage/types/storage-job.types';
+} from '../../queue/queue-names';
+import type { PromoteDocumentsJob } from '../types/storage-job.types';
 
 @Processor(QUEUE_STORAGE)
 export class StorageProcessor

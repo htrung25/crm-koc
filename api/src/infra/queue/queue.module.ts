@@ -1,9 +1,9 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { EmailQueueService } from './email/email-queue.service';
+import { EmailQueueService } from '../email/email-queue.service';
 import { QUEUE_EMAIL, QUEUE_KYC, QUEUE_STORAGE } from './queue-names';
-import { StorageQueueService } from './storage/storage-queue.service';
+import { StorageQueueService } from '../storage/storage-queue.service';
 
 /**
  * CHỈ producer. Processor nằm ở WorkerModule — @Processor được BullExplorer

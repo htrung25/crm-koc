@@ -24,8 +24,8 @@ import { PaginatedResult, paginate } from '../../common/util/pagination.util';
 import { StorageService } from '../../infra/storage/storage.service';
 import { StorageLedgerService } from '../../infra/storage/storage-ledger.service';
 import { AuthEntity } from '../auth/entities/auth.entity';
-import { EmailQueueService } from '../../infra/queue/email/email-queue.service';
-import { StorageQueueService } from '../../infra/queue/storage/storage-queue.service';
+import { EmailQueueService } from '../../infra/email/email-queue.service';
+import { StorageQueueService } from '../../infra/storage/storage-queue.service';
 import {
   ALLOWED_DOCUMENTS_BY_ROLE,
   ALL_KYC_STATUSES,
