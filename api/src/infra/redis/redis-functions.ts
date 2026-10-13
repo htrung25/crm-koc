@@ -1,6 +1,6 @@
 import type { RedisClientType } from 'redis';
-import { OTP_LIBRARY } from '../../scripts/otp.scripts.js';
-import { SESSION_LIBRARY } from '../../scripts/session.scripts.js';
+import { OTP_LIBRARY } from '../../../scripts/otp.scripts.js';
+import { SESSION_LIBRARY } from '../../../scripts/session.scripts.js';
 
 interface FunctionLibrary {
   name: string;

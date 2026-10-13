@@ -1,4 +1,4 @@
-import type { EKycStatus } from '../../common/enum/kyc.enum';
+import { EKycStatus } from '../../../../common/enum/kyc.enum';
 
 /** Chỉ mang id: OTP đọc từ otp:pending (có TTL), email/tên tra DB. */
 export interface SendOtpJob {

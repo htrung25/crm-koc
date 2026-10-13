@@ -1,12 +1,12 @@
+import { StorageObject } from '../../../common/entities/storage-object.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, In } from 'typeorm';
-import { StorageObject } from '../../common/entities/storage-object.entity';
-import { EStorageObjectState } from '../../common/enum/storage-object-state.enum';
-import { StorageService } from '../../common/services/storage.service';
-import { EKycStatus } from '../../common/enum/kyc.enum';
-import { STORAGE_PREFIX_PENDING } from '../../module/kyc/constants/kyc-storage.constants';
-import { StorageQueueService } from './storage-queue.service';
+import { EStorageObjectState } from '../../../common/enum/storage-object-state.enum';
+import { StorageService } from '../../../infra/storage/storage.service';
+import { EKycStatus } from '../../../common/enum/kyc.enum';
+import { STORAGE_PREFIX_PENDING } from '../../kyc/constants/kyc-storage.constants';
+import { StorageQueueService } from '../../../infra/queue/storage/storage-queue.service';
 
 const SWEEP_BATCH = 100;
 const RECONCILE_PROMOTIONS_BATCH = 200;

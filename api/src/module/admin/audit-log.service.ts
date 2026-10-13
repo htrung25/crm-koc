@@ -23,7 +23,7 @@ import {
 } from './constants/audit-log.constants';
 import { AuditLogFilterDto } from './dto/audit-log.dto';
 import { AuditLog } from './entities/audit-log.entity';
-import { KafkaService } from '../../infra/kafka.service';
+import { KafkaService } from '../../infra/kafka/kafka.service';
 import { AUDIT_LOG_TOPIC, AuditLogEvent } from './constants/audit-log.kafka';
 
 import type { WriteAuditLogDto } from './interfaces/admin.interfaces';

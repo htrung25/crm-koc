@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { RedisClientType } from 'redis';
-import { REDIS_CLIENT, redisKeys } from '../infra/redis.module';
+import { REDIS_CLIENT, redisKeys } from '../infra/redis/redis.module';
 import { AuthenticatedAccount } from '../module/auth/types/authenticated.types';
 
 /** TTL ngắn: cache chỉ để giảm tải DB, không phải nguồn dữ liệu chính. */

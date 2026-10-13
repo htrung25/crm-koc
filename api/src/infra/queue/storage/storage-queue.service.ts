@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { storageJobOptions } from '../job-options';
 import { JOB_PROMOTE_DOCUMENTS, QUEUE_STORAGE } from '../queue-names';
-import type { PromoteDocumentsJob } from './storage-job.types';
+import type { PromoteDocumentsJob } from './types/storage-job.types';
 
 @Injectable()
 export class StorageQueueService {

@@ -2,14 +2,14 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { Queue } from 'bullmq';
-import { repeatableJobOptions } from '../job-options';
+import { repeatableJobOptions } from '../../../infra/queue/job-options';
 import {
   JOB_EXPIRE_VERIFIED,
   JOB_RECONCILE_NOTIFICATIONS,
   QUEUE_KYC,
   SCHEDULER_EXPIRE_VERIFIED,
   SCHEDULER_RECONCILE,
-} from '../queue-names';
+} from '../../../infra/queue/queue-names';
 import { KycExpiryService } from './kyc-expiry.service';
 
 @Processor(QUEUE_KYC)

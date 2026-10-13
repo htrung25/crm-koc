@@ -12,8 +12,8 @@ import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
 import { StorageObject } from '../../common/entities/storage-object.entity';
 import { EStorageObjectState } from '../../common/enum/storage-object-state.enum';
-import { StorageLedgerService } from '../../common/services/storage-ledger.service';
-import { StorageService } from '../../common/services/storage.service';
+import { StorageLedgerService } from '../../infra/storage/storage-ledger.service';
+import { StorageService } from '../../infra/storage/storage.service';
 import { inspectFile } from '../../common/util/file-inspect.util';
 import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
 import {

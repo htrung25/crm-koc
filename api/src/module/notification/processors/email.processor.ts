@@ -5,14 +5,21 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Job } from 'bullmq';
 import { Raw, Repository } from 'typeorm';
-import { EmailService } from '../../common/services/email.service';
-import { EKycRejectReason } from '../../common/enum/kyc.enum';
-import { AuthEntity } from '../../module/auth/entities/auth.entity';
-import { KYC_STATUS_LABEL } from '../../module/kyc/constants/kyc.constants';
-import { KycSubmission } from '../../module/kyc/entities/kyc-submission.entity';
-import { OtpService } from '../../security/otp.service';
-import { JOB_SEND_KYC_STATUS, JOB_SEND_OTP, QUEUE_EMAIL } from '../queue-names';
-import type { SendKycStatusJob, SendOtpJob } from './email-job.types';
+import { EmailService } from '../../../infra/mail/email.service';
+import { EKycRejectReason } from '../../../common/enum/kyc.enum';
+import { AuthEntity } from '../../auth/entities/auth.entity';
+import { KYC_STATUS_LABEL } from '../../kyc/constants/kyc.constants';
+import { KycSubmission } from '../../kyc/entities/kyc-submission.entity';
+import { OtpService } from '../../../security/otp.service';
+import {
+  JOB_SEND_KYC_STATUS,
+  JOB_SEND_OTP,
+  QUEUE_EMAIL,
+} from '../../../infra/queue/queue-names';
+import type {
+  SendKycStatusJob,
+  SendOtpJob,
+} from '../../../infra/queue/email/types/email-job.types';
 
 const EMAIL_PROCESSOR_CONCURRENCY = 5;
 // Dài hơn timeout SendGrid 10s; mọi ghi hoàn tất/nhả lease đều ràng token.

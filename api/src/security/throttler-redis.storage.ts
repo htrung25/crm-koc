@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import type { RedisClientType } from 'redis';
-import { REDIS_CLIENT } from '../infra/redis.module';
+import { REDIS_CLIENT } from '../infra/redis/redis.module';
 
 const HIT_PREFIX = 'throttle';
 
