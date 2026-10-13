@@ -11,5 +11,5 @@ export interface KycReviewCommand {
 
 export interface DocumentStreamPayload {
   document: KycDocument;
-  streamResult: import('src/common/services/storage.service').StorageStreamResult;
+  streamResult: import('../../../infra/storage/storage.service').StorageStreamResult;
 }

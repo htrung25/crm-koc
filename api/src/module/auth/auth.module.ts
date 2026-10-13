@@ -13,8 +13,8 @@ import { IpWhitelistModule } from '../admin/ip-whitelist.module';
 import { SecurityModule } from '../../security/security.module';
 import { OtpService } from '../../security/otp.service';
 import { SessionGuard } from '../../security/session.guard';
-import { RedisCacheService } from '../../common/services/redis.service';
-import { QueueModule } from '../../queue/queue.module';
+import { RedisCacheService } from '../../infra/redis/redis.service';
+import { QueueModule } from '../../infra/queue/queue.module';
 import { PaymentModule } from '../payment/payment.module';
 
 @Module({

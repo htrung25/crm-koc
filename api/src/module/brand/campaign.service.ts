@@ -22,7 +22,7 @@ import {
   EUsageRightsKind,
 } from '../../common/enum/campaign.enum';
 import { ESocialPlatform } from '../../common/enum/social-platform.enum';
-import { REDIS_CLIENT, redisKeys } from '../../infra/redis.module';
+import { REDIS_CLIENT, redisKeys } from '../../infra/redis/redis.module';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import {
   CAMPAIGN_CODE_ALPHABET,

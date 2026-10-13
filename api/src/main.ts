@@ -2,7 +2,7 @@ import { initializeTransactionalContext } from 'typeorm-transactional';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { setupSwagger } from './infra/swagger';
+import { setupSwagger } from './infra/swagger/swagger';
 import { JsonLogger } from './common/logger/json.logger';
 import { DEVICE_ID_HEADER } from './common/util/device-binding.util';
 import cookieParser from 'cookie-parser';

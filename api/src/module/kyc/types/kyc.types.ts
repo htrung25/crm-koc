@@ -1,7 +1,7 @@
-import { ERole } from 'src/common/enum/roles.enum';
+import { ERole } from './../../../common/enum/roles.enum';
 import { KYC_LIST_FIELDS, KYC_SYSTEM_ACTOR } from '../constants/kyc.constants';
 import { KycSubmission } from '../entities/kyc-submission.entity';
-import { EKycStatus } from 'src/common/enum/kyc.enum';
+import { EKycStatus } from './../../../common/enum/kyc.enum';
 
 export type {
   DocumentStreamPayload,

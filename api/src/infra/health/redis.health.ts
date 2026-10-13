@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { HealthIndicatorService } from '@nestjs/terminus';
 import type { HealthIndicatorResult } from '@nestjs/terminus';
 import type { RedisClientType } from 'redis';
-import { REDIS_CLIENT } from '../../infra/redis.module';
+import { REDIS_CLIENT } from '../redis/redis.module';
 
 /** Terminus không có indicator cho node-redis nên tự PING. */
 @Injectable()

@@ -36,7 +36,7 @@ import { EAccountStatus } from '../../common/enum/account-statuses.enum';
 import { EOtpResult } from '../../common/enum/otp-result.enum';
 import { OtpService } from '../../security/otp.service';
 import { JwtAuthService } from '../../security/jwt-auth.service';
-import { EmailQueueService } from '../../queue/email/email-queue.service';
+import { EmailQueueService } from '../../infra/queue/email/email-queue.service';
 import {
   AuthLoginPendingResponseDto,
   AuthResendOtpDto,

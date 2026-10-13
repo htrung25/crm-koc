@@ -12,7 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { RedisClientType } from 'redis';
-import { REDIS_CLIENT } from '../../infra/redis.module';
+import { REDIS_CLIENT } from '../../infra/redis/redis.module';
 import { ESocialPlatform } from '../../common/enum/social-platform.enum';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { SocialAccount } from './entities/social-account.entity';

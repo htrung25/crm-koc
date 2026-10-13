@@ -27,7 +27,7 @@ import {
 import type { Response } from 'express';
 import type { Readable } from 'node:stream';
 import { ERole } from '../../common/enum/roles.enum';
-import type { StorageStreamResult } from '../../common/services/storage.service';
+import type { StorageStreamResult } from '../../infra/storage/storage.service';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { Roles } from '../../security/roles.decorator';
 import { RolesGuard } from '../../security/roles.guard';

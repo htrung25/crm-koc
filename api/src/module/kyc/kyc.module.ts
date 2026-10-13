@@ -11,7 +11,7 @@ import { SuperAdminGuard } from '../admin/super-admin.guard';
 import { AdminUser } from '../admin/entities/admin-user.entity';
 import { AuthEntity } from '../auth/entities/auth.entity';
 import { IpWhitelistModule } from '../admin/ip-whitelist.module';
-import { QueueModule } from '../../queue/queue.module';
+import { QueueModule } from '../../infra/queue/queue.module';
 
 /**
  * KYC phục vụ cả brand, creator lẫn admin nên đứng cùng cấp với các module vai

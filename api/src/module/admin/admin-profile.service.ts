@@ -20,7 +20,7 @@ import { AccountCacheService } from '../../security/account-cache.service';
 import {
   StorageService,
   StorageStreamResult,
-} from '../../common/services/storage.service';
+} from '../../infra/storage/storage.service';
 import { fileTypeFromBuffer } from 'file-type';
 import * as bcrypt from 'bcrypt';
 import {

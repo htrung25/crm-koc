@@ -2,11 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { EKycStatus } from '../../common/enum/kyc.enum';
-import { KycSubmission } from '../../module/kyc/entities/kyc-submission.entity';
-import { KycService } from '../../module/kyc/kyc.service';
-import { KYC_SYSTEM_ACTOR } from '../../module/kyc/constants/kyc.constants';
-import { EmailQueueService } from '../email/email-queue.service';
+import { EKycStatus } from '../../../common/enum/kyc.enum';
+import { KycSubmission } from '../entities/kyc-submission.entity';
+import { KycService } from '../kyc.service';
+import { KYC_SYSTEM_ACTOR } from '../constants/kyc.constants';
+import { EmailQueueService } from '../../../infra/queue/email/email-queue.service';
 
 /** Trạng thái đáng báo cho người dùng. DRAFT/PENDING thì chưa có gì để báo. */
 export const NOTIFIABLE = [

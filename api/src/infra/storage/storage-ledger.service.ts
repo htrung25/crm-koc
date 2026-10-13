@@ -1,8 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { StorageObject } from '../entities/storage-object.entity';
-import { EStorageObjectState } from '../enum/storage-object-state.enum';
+import { StorageObject } from '../../common/entities/storage-object.entity';
+import { EStorageObjectState } from '../../common/enum/storage-object-state.enum';
 
 @Injectable()
 export class StorageLedgerService {

@@ -14,7 +14,7 @@ import {
   SYSTEM_CONFIG_KEY_PREFIX,
 } from './constants/system-config.constants';
 import { ESystemConfig } from './constants/system-config.enum';
-import { REDIS_CLIENT } from '../../infra/redis.module';
+import { REDIS_CLIENT } from '../../infra/redis/redis.module';
 import { SystemConfiguration } from './entities/system-configuration.entity';
 import { UpdateSystemConfigurationItemDto } from './dto/system-configuration.dto';
 import {

@@ -4,30 +4,34 @@ import { ConfigModule } from '@nestjs/config';
 import { TerminusModule } from '@nestjs/terminus';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
-import { EmailService } from '../common/services/email.service';
-import { StorageLedgerService } from '../common/services/storage-ledger.service';
-import { StorageService } from '../common/services/storage.service';
+import { EmailService } from '../infra/mail/email.service';
+import { StorageLedgerService } from '../infra/storage/storage-ledger.service';
+import { StorageService } from '../infra/storage/storage.service';
 import { StorageObject } from '../common/entities/storage-object.entity';
-import { DatabaseModule } from '../infra/database.module';
-import { RedisModule } from '../infra/redis.module';
+import { DatabaseModule } from '../infra/database/database.module';
+import { RedisModule } from '../infra/redis/redis.module';
 import { AuthEntity } from '../module/auth/entities/auth.entity';
 import { KycDocument } from '../module/kyc/entities/kyc-document.entity';
 import { KycSubmission } from '../module/kyc/entities/kyc-submission.entity';
 import {
   BULL_HEALTH_QUEUES,
   BullHealthIndicator,
-} from '../module/health/bull.health';
-import { RedisHealthIndicator } from '../module/health/redis.health';
-import { WorkerHealthController } from '../module/health/worker-health.controller';
-import { EmailProcessor } from '../queue/email/email.processor';
-import { KycExpiryService } from '../queue/kyc/kyc-expiry.service';
-import { KycMaintenanceProcessor } from '../queue/kyc/kyc-maintenance.processor';
-import { StorageGcService } from '../queue/storage/storage-gc.service';
-import { StorageProcessor } from '../queue/storage/storage.processor';
-import { QueueModule } from '../queue/queue.module';
-import { QUEUE_EMAIL, QUEUE_KYC, QUEUE_STORAGE } from '../queue/queue-names';
+} from '../infra/health/bull.health';
+import { RedisHealthIndicator } from '../infra/health/redis.health';
+import { WorkerHealthController } from '../infra/health/worker-health.controller';
+import { EmailProcessor } from '../module/notification/processors/email.processor';
+import { KycExpiryService } from '../module/kyc/processors/kyc-expiry.service';
+import { KycMaintenanceProcessor } from '../module/kyc/processors/kyc-maintenance.processor';
+import { StorageGcService } from '../module/storage/processors/storage-gc.service';
+import { StorageProcessor } from '../module/storage/processors/storage.processor';
+import { QueueModule } from '../infra/queue/queue.module';
+import {
+  QUEUE_EMAIL,
+  QUEUE_KYC,
+  QUEUE_STORAGE,
+} from '../infra/queue/queue-names';
 import { OtpService } from '../security/otp.service';
-import { KafkaModule } from '../infra/kafka.module';
+import { KafkaModule } from '../infra/kafka/kafka.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
