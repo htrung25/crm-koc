@@ -4,7 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TerminusModule } from '@nestjs/terminus';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Queue } from 'bullmq';
-import { EmailService } from '../infra/mail/email.service';
+import { EmailService } from '../infra/email/email.service';
 import { StorageLedgerService } from '../infra/storage/storage-ledger.service';
 import { StorageService } from '../infra/storage/storage.service';
 import { StorageObject } from '../common/entities/storage-object.entity';
@@ -19,11 +19,11 @@ import {
 } from '../infra/health/bull.health';
 import { RedisHealthIndicator } from '../infra/health/redis.health';
 import { WorkerHealthController } from '../infra/health/worker-health.controller';
-import { EmailProcessor } from '../module/notification/processors/email.processor';
+import { EmailProcessor } from '../infra/email/processors/email.processor';
 import { KycExpiryService } from '../module/kyc/processors/kyc-expiry.service';
 import { KycMaintenanceProcessor } from '../module/kyc/processors/kyc-maintenance.processor';
-import { StorageGcService } from '../module/storage/processors/storage-gc.service';
-import { StorageProcessor } from '../module/storage/processors/storage.processor';
+import { StorageGcService } from '../infra/storage/storage-gc.service';
+import { StorageProcessor } from '../infra/storage/processors/storage.processor';
 import { QueueModule } from '../infra/queue/queue.module';
 import {
   QUEUE_EMAIL,
