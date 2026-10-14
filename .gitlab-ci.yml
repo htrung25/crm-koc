@@ -1,0 +1,32 @@
+# GitLab chỉ đọc file này ở gốc repo. Job thật nằm trong CI riêng của từng app.
+include:
+  - local: api/.gitlab-ci.yml
+  - local: frontend-web/.gitlab-ci.yml
+  - local: mobile-app/.gitlab-ci.yml
+
+# Chạy cho mọi MR và push vào develop/staging/main.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^(develop|staging|main)$/
+  auto_cancel:
+    on_new_commit: interruptible
+
+default:
+  image: node:24.14.1
+  interruptible: true
+
+stages: [check, gate]
+
+# Dùng chung cho các app: job set APP_DIR và cache:key:files của riêng nó.
+.npm:
+  stage: check
+  before_script:
+    - cd $APP_DIR
+    - npm ci --cache ../.npm --prefer-offline
+
+# MR không đụng app nào thì mọi job bị lọc và GitLab không tạo pipeline, khiến
+# "Pipelines must succeed" chặn merge. Job này luôn chạy.
+ci-gate:
+  stage: gate
+  script: echo ok
