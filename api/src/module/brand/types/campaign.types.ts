@@ -1,5 +1,15 @@
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import type { Campaign } from '../entities/campaign.entity';
+import type {
+  CAMPAIGN_LIST_FIELDS,
+  CAMPAIGN_SORT_FIELDS,
+} from '../constants/campaign.constants';
+
+export type CampaignListItem = Pick<
+  Campaign,
+  (typeof CAMPAIGN_LIST_FIELDS)[number]
+>;
+export type CampaignSortField = (typeof CAMPAIGN_SORT_FIELDS)[number];
 
 export type {
   CampaignDeliverableDuration,

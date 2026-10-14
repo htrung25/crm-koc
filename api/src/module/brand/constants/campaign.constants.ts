@@ -4,6 +4,33 @@ import {
   ECampaignStatus,
 } from '../../../common/enum/campaign.enum';
 import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
+import {
+  ECampaignSortField,
+  ESortField,
+} from '../../../common/enum/sort-fields.enum';
+
+// Cột cho màn danh sách: bỏ các cột jsonb nặng (selling_points, product_benefit…).
+export const CAMPAIGN_LIST_FIELDS = [
+  'id',
+  'code',
+  'status',
+  'title',
+  'objective',
+  'categoryId',
+  'creatorCount',
+  'applicationDeadline',
+  'compensationType',
+  'cashBudget',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+export const CAMPAIGN_SORT_FIELDS = [
+  ESortField.CREATED_AT,
+  ESortField.UPDATED_AT,
+  ECampaignSortField.APPLICATION_DEADLINE,
+  ECampaignSortField.CASH_BUDGET,
+] as const;
 
 export const EDITABLE_CAMPAIGN_STATUSES = [
   ECampaignStatus.DRAFT,
