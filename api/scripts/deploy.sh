@@ -93,7 +93,7 @@ SEPAY_WEBHOOK_API_KEY=${SEPAY_WEBHOOK_API_KEY:-}
 SEPAY_BANK_CODE=${SEPAY_BANK_CODE:-}
 SEPAY_BANK_ACCOUNT_NUMBER=${SEPAY_BANK_ACCOUNT_NUMBER:-}
 EOF
-node scripts/check-env.js --compare api/.env.example "$work/app.env"
+node api/scripts/check-env.js --compare api/.env.example "$work/app.env"
 
 install -m 600 "$SSH_PRIVATE_KEY" "$work/id_deploy"
 ssh_opts=(-i "$work/id_deploy" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS")
@@ -112,4 +112,4 @@ printf '%s' "$CI_REGISTRY_PASSWORD" | ssh "${ssh_opts[@]}" "$remote" \
 
 tag="sha-$CI_COMMIT_SHORT_SHA"
 ssh "${ssh_opts[@]}" "$remote" bash -s -- "$stack" \
-  "$CI_REGISTRY_IMAGE/api:$tag" "${KAFKA_STACK_ENABLED:-false}" < scripts/remote-deploy.sh
+  "$CI_REGISTRY_IMAGE/api:$tag" "${KAFKA_STACK_ENABLED:-false}" < api/scripts/remote-deploy.sh

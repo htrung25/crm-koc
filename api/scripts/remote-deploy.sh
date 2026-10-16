@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chạy trên VPS qua `ssh bash -s` từ scripts/deploy.sh.
+# Chạy trên VPS qua `ssh bash -s` từ api/scripts/deploy.sh.
 set -euo pipefail
 
 stack="$1"
