@@ -13,6 +13,13 @@ services:
       options:
         max-size: '10m'
         max-file: '5'
+    # api-worker không publish cổng: Kuma phải vào network của stack mới gọi
+    # được http://api-worker:3000/health/ready. Bật prod thì thêm prod_internal.
+    networks: [default, staging_internal]
+
+networks:
+  staging_internal:
+    external: true
 
 volumes:
   kuma-data:
