@@ -74,7 +74,7 @@ deploy:staging:
     STACK: staging
   environment:
     name: staging
-    url: https://api-staging.crm-koc.duckdns.org
+    url: https://api.stg.crm-koc.duckdns.org
     deployment_tier: staging
 
 deploy:prod:
