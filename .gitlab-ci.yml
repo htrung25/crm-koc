@@ -3,20 +3,29 @@ include:
   - local: api/.gitlab-ci.yml
   - local: frontend-web/.gitlab-ci.yml
   - local: mobile-app/.gitlab-ci.yml
+  - local: .gitlab/ci/release.yml
 
-# Chạy cho mọi MR và push vào develop/staging/main.
+# Chạy cho mọi MR, push vào develop/staging/main và tag phát hành v*.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH =~ /^(develop|staging|main)$/
+    - if: $CI_COMMIT_TAG =~ /^v/
   auto_cancel:
     on_new_commit: interruptible
+
+# Hiện thành dropdown ở form "Run pipeline". Xem .gitlab/ci/release.yml.
+variables:
+  RELEASE:
+    value: 'none'
+    options: ['none', 'staging', 'main']
+    description: 'staging: chạy trên develop để deploy staging. main: chạy trên staging để đẩy lên main.'
 
 default:
   image: node:24.14.1
   interruptible: true
 
-stages: [check, gate]
+stages: [check, gate, build, deploy, promote]
 
 # Dùng chung cho các app: job set APP_DIR và cache:key:files của riêng nó.
 .npm:
