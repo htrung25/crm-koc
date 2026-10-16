@@ -1,0 +1,113 @@
+.release:
+  # Mặc định là true: commit mới vào develop sẽ huỷ ngang deploy đang chạy.
+  interruptible: false
+  variables:
+    GIT_DEPTH: 0
+
+.on-staging-release:
+  rules:
+    - if: $RELEASE == "staging" && $CI_COMMIT_BRANCH == "develop"
+
+.on-main-release:
+  rules:
+    - if: $RELEASE == "main" && $CI_COMMIT_BRANCH == "staging"
+
+.on-tag:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+
+.git-push:
+  - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" "$CI_COMMIT_SHA:refs/heads/$TARGET"
+
+# Chặn sớm trước khi tốn phút build. Push lúc sau không --force nên git tự từ
+# chối nếu tới lúc đó không còn fast-forward được.
+release:ff-check:
+  extends: [.release, .on-staging-release]
+  stage: check
+  script:
+    - git fetch --quiet origin staging
+    - |
+      if ! git merge-base --is-ancestor origin/staging "$CI_COMMIT_SHA"; then
+        echo "staging có commit mà develop không có, xử lý tay rồi chạy lại:" >&2
+        git log --oneline "$CI_COMMIT_SHA..origin/staging" >&2
+        exit 1
+      fi
+
+release:main-check:
+  extends: [.release, .on-tag]
+  stage: check
+  script:
+    - git fetch --quiet origin main
+    - |
+      if ! git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/main; then
+        echo "$CI_COMMIT_SHA không nằm trên main. Promote trước khi tag." >&2
+        exit 1
+      fi
+
+build:api:
+  extends: [.release, .on-staging-release]
+  stage: build
+  image: docker:28.3.3-cli
+  services: ['docker:28.3.3-dind']
+  variables:
+    DOCKER_TLS_CERTDIR: /certs
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    # Driver docker mặc định không export được cache ra registry.
+    - docker buildx create --use --driver docker-container
+    - >-
+      docker buildx build api --target runner --push --provenance=false
+      --tag "$CI_REGISTRY_IMAGE/api:sha-$CI_COMMIT_SHORT_SHA"
+      --cache-from "type=registry,ref=$CI_REGISTRY_IMAGE/api:buildcache"
+      --cache-to "type=registry,ref=$CI_REGISTRY_IMAGE/api:buildcache,mode=max,image-manifest=true,oci-mediatypes=true"
+
+.deploy:
+  extends: .release
+  stage: deploy
+  # Staging và prod chung một VPS: không cho hai deploy chạy chồng nhau.
+  resource_group: vps
+  script: bash scripts/deploy.sh "$STACK"
+
+deploy:staging:
+  extends: [.deploy, .on-staging-release]
+  variables:
+    STACK: staging
+  environment:
+    name: staging
+    url: https://api-staging.crm-koc.duckdns.org
+    deployment_tier: staging
+
+deploy:prod:
+  extends: [.deploy, .on-tag]
+  variables:
+    STACK: prod
+  environment:
+    name: production
+    url: https://api.crm-koc.duckdns.org
+    deployment_tier: production
+
+# Nhánh staging chỉ tiến lên sau khi api của commit đó đã chạy thật trên
+# staging. Vercel build web từ nhánh này, nên web không bao giờ đi trước api.
+promote:staging:
+  extends: [.release, .on-staging-release]
+  stage: promote
+  variables:
+    TARGET: staging
+  script:
+    - !reference [.git-push]
+
+promote:main:
+  extends: [.release, .on-main-release]
+  stage: promote
+  variables:
+    TARGET: main
+  script:
+    # Ai push thẳng vào staging thì đây là chỗ cuối bắt được trước production.
+    - git fetch --quiet origin develop
+    - |
+      if ! git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/develop; then
+        echo "staging có commit mà develop không có, đưa về develop trước:" >&2
+        git log --oneline "origin/develop..$CI_COMMIT_SHA" >&2
+        exit 1
+      fi
+    - !reference [.git-push]

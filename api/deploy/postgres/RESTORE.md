@@ -13,11 +13,11 @@ Bạn cần:
 
 | Thứ | Ở đâu |
 | --- | --- |
-| SSH vào VPS | Khoá deploy, xem GitHub Secrets `SSH_HOST` / `SSH_USER` |
+| SSH vào VPS | Khoá deploy, xem GitLab CI/CD variables `SSH_HOST` / `SSH_USER` |
 | `/srv/crm-koc/backup/.env` | Trên VPS. Mất file này thì xem "Mất cả VPS" |
-| Passphrase mã hoá repo | Bản sao ngoài băng, **không** ở GitHub |
+| Passphrase mã hoá repo | Bản sao ngoài băng, **không** ở GitLab |
 | `SOCIAL_TOKEN_ENCRYPTION_KEY` | Bản sao ngoài băng |
-| `DATABASE_PASSWORD`, `JWT_*_SECRET` | GitHub Secrets + bản sao ngoài băng |
+| `DATABASE_PASSWORD`, `JWT_*_SECRET` | GitLab CI/CD variables + bản sao ngoài băng |
 
 **Mất `SOCIAL_TOKEN_ENCRYPTION_KEY` thì social token trong DB không giải mã lại
 được, dù DB khôi phục hoàn hảo.** Đây là thứ duy nhất backup không cứu được.
@@ -84,7 +84,7 @@ docker compose --env-file $ENV --env-file .env.deploy \
   -f compose.api.base.yml -f compose.api.${STACK}.yml down
 
 # 2. Dừng Postgres
-cd /srv/crm-koc/infra
+cd /srv/crm-koc/api-${STACK}
 APP_ENV_FILE=$ENV STACK=$STACK docker compose --env-file $ENV \
   -f services/compose.db.yml -p crm-koc-${STACK}-db stop postgres
 
@@ -131,14 +131,16 @@ Postgres.
 2. **Khôi phục `/srv/crm-koc/backup/.env`** từ bản sao ngoài băng. Không có file
    này thì không đọc được repo backup — đây là điều kiện tiên quyết tuyệt đối.
 3. Tạo network: `docker network create prod_internal`
-4. `rsync` thư mục `deploy/` của repo sang `/srv/crm-koc/infra/`.
-5. Dựng lại `/srv/crm-koc/prod/.env` từ GitHub Secrets *(chạy lại
-   `deploy-prod.yml` là cách nhanh nhất — nó render file này)*.
+4. `rsync` thư mục `api/deploy/` của repo sang `/srv/crm-koc/api-prod/` (bước 6
+   cần compose file trước khi job deploy ở bước 7 chạy).
+5. Cập nhật `SSH_HOST` / `SSH_KNOWN_HOSTS` trong GitLab CI/CD variables sang
+   VPS mới.
 6. Khởi động Postgres rỗng, rồi restore:
    ```bash
    docker exec -u postgres $PG pgbackrest --stanza=$STANZA restore
    ```
-7. Chạy `deploy-prod.yml` để kéo image và dựng app.
+7. Operate > Environments > production > Re-deploy bản mới nhất: job này
+   render `/srv/crm-koc/prod/.env`, kéo image và dựng app.
 8. Trỏ DNS sang IP mới. Chờ TTL.
 9. Phát hành lại cert.
 
@@ -198,4 +200,4 @@ Backup chưa từng khôi phục thì chưa phải backup.
 - [ ] 6. Lặp lại bước 3–5 trên prod
 - [ ] 7. Nối uptime-kuma push monitor
 - [ ] 8. Diễn tập máy sạch, đo RPO/RTO, ghi số thật vào tài liệu này
-- [ ] 9. Gỡ `BACKUP_S3_BUCKET` khỏi `deploy-prod.yml`
+- [x] 9. Gỡ `BACKUP_S3_BUCKET` khỏi deploy prod (`scripts/deploy.sh` không render nữa)
