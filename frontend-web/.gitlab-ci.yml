@@ -30,4 +30,4 @@ web:env-check:
   extends: .web
   cache: []
   before_script: []
-  script: node scripts/check-env.js --scan web
+  script: node frontend-web/scripts/check-env.js

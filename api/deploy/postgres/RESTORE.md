@@ -200,4 +200,4 @@ Backup chưa từng khôi phục thì chưa phải backup.
 - [ ] 6. Lặp lại bước 3–5 trên prod
 - [ ] 7. Nối uptime-kuma push monitor
 - [ ] 8. Diễn tập máy sạch, đo RPO/RTO, ghi số thật vào tài liệu này
-- [x] 9. Gỡ `BACKUP_S3_BUCKET` khỏi deploy prod (`scripts/deploy.sh` không render nữa)
+- [x] 9. Gỡ `BACKUP_S3_BUCKET` khỏi deploy prod (`api/scripts/deploy.sh` không render nữa)

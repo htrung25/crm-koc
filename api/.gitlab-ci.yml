@@ -26,7 +26,7 @@ api:env-check:
   extends: .api
   cache: []
   before_script: []
-  script: node scripts/check-env.js --scan api
+  script: node api/scripts/check-env.js --scan
 
 # Khóa thứ tự đăng ký route để '/admin/:id' không đè '/admin/kyc'.
 api:route-check:
