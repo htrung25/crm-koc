@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -31,6 +32,7 @@ import {
   CAMPAIGN_CODE_PREFIX,
   CAMPAIGN_CONFIG_KEY,
   CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
+  CAMPAIGN_LIST_FIELDS,
   CAMPAIGN_STATUS_LABEL,
   EDITABLE_CAMPAIGN_STATUSES,
   MAX_PRODUCT_IMAGES_FALLBACK,
@@ -42,8 +44,17 @@ import {
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import type { DeliverableItemDto } from './dto/sync-deliverables.dto';
+import { CampaignFilterDto } from './dto/campaign-filter.dto';
+import { isUUID } from 'class-validator';
+import {
+  applyEqualityFilters,
+  validateListQuery,
+} from '../../common/util/list-query.util';
+import { paginate, PaginatedResult } from '../../common/util/pagination.util';
+import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import type { UpdateCampaignDto } from './dto/update-campaign.dto';
 import type {
+  CampaignListItem,
   CampaignIssue,
   CampaignValidationInput,
   CampaignValidationMode,
@@ -68,6 +79,35 @@ export class CampaignService {
     @Inject(REDIS_CLIENT)
     private readonly redis: RedisClientType,
   ) {}
+
+  async findAll(
+    brandId: string,
+    query: CampaignFilterDto = {},
+  ): Promise<PaginatedResult<CampaignListItem>> {
+    if (typeof brandId !== 'string' || !isUUID(brandId)) {
+      throw new BadRequestException('invalid brandId');
+    }
+    const filters = validateListQuery(CampaignFilterDto, query);
+    const sortBy = filters.sortBy ?? ESortField.UPDATED_AT;
+    const sortOrder = filters.sortOrder ?? ESortOrder.DESC;
+
+    // brand_id luôn nằm trong WHERE, không phụ thuộc query: brand chỉ thấy
+    // campaign của chính mình.
+    const qb = this.campaignRepository
+      .createQueryBuilder('campaign')
+      .select(CAMPAIGN_LIST_FIELDS.map((f) => `campaign.${f}`))
+      .where('campaign.brandId = :brandId', { brandId });
+
+    applyEqualityFilters(qb, 'campaign', { status: filters.status });
+
+    // sortBy đã qua IsIn nên chỉ tên cột do server định nghĩa lọt vào SQL.
+    qb.orderBy(`campaign.${sortBy}`, sortOrder, 'NULLS LAST').addOrderBy(
+      'campaign.id',
+      ESortOrder.ASC,
+    );
+
+    return paginate(qb, filters);
+  }
 
   /** Mở lại bản nháp: campaign + deliverables theo đúng thứ tự position. */
   async findDetail(brandId: string, id: string): Promise<CampaignDetail> {

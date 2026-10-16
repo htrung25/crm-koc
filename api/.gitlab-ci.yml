@@ -1,0 +1,51 @@
+# MR: so với nhánh đích. Push: so với commit trước đó. Nhánh mới thì luôn chạy.
+.api:
+  extends: .npm
+  variables:
+    APP_DIR: api
+  cache:
+    key:
+      files: [api/package-lock.json]
+    paths: [.npm/]
+  rules:
+    - changes: [api/**/*, .gitlab-ci.yml]
+
+api:lint:
+  extends: .api
+  script: npm run lint -- --max-warnings=0
+
+api:typecheck:
+  extends: .api
+  script: npm run typecheck
+
+api:build:
+  extends: .api
+  script: npm run build
+
+api:env-check:
+  extends: .api
+  cache: []
+  before_script: []
+  script: node scripts/check-env.js --scan api
+
+# Khóa thứ tự đăng ký route để '/admin/:id' không đè '/admin/kyc'.
+api:route-check:
+  extends: .api
+  script: npm run check:routes
+
+# API chưa có test nào: migration mới nhất phải lên được và lùi lại được trên
+# database trống.
+api:migration-smoke:
+  extends: .api
+  services:
+    - name: postgres:18-bookworm
+      alias: postgres
+  variables:
+    POSTGRES_USER: ci
+    POSTGRES_PASSWORD: ci
+    POSTGRES_DB: crm_koc_ci
+    DATABASE_URL: postgres://ci:ci@postgres:5432/crm_koc_ci
+  script:
+    - npm run build
+    - npm run migration:run
+    - npm run migration:revert
