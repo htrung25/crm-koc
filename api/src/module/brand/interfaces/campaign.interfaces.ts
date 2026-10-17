@@ -13,7 +13,6 @@ import {
 
 export type { CampaignDeliverableDuration };
 
-/** Quyền lợi hiện vật. Chỉ có nghĩa khi compensationType là PRODUCT/HYBRID. */
 export interface CampaignProductBenefit {
   description: string;
   quantity: number;
@@ -40,20 +39,17 @@ export interface CashFloorInput {
 export interface CashFloorResolution {
   /** Ngân sách tối thiểu (VND) của cả campaign. */
   value: bigint;
-  /** Khoá đã dùng. Đi kèm value để thông báo lỗi giải thích được. */
   sourceKey: string;
 }
 
-/**
- * `draft` biến mọi phát hiện thành warnings và không chặn; `submit` biến chúng
- * thành errors. Approve dùng chung luật, cho phép mốc mở tuyển đã trôi qua.
- */
 export interface CampaignIssue {
   /** Tên constraint cho lỗi field, tên hằng EBusinessCode cho luật nghiệp vụ. */
   code: string;
   fieldPath: string;
   message: string;
   metadata?: Record<string, unknown>;
+  /** Bước của wizard chứa field này; null khi field không thuộc bước nào. */
+  wizardStep?: number | null;
 }
 
 export interface CampaignValidationResult {
@@ -79,7 +75,6 @@ export interface CampaignActor {
 /* Cột được phép đổi kèm transition: submittedAt, approvedAt, cancelReasonCode...*/
 export interface CampaignTransitionInput {
   campaignId: string;
-  /** Truyền khi actor là brand: ràng quyền sở hữu ngay trong câu UPDATE. */
   brandId?: string;
   /** Bỏ trống cho SYSTEM — scheduler không đọc trước nên không có version. */
   expectedVersion?: number;
