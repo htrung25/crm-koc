@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { RedisClientType } from 'redis';
-import { REDIS_CLIENT, redisKeys } from '../infra/redis.module';
+import { REDIS_CLIENT, redisKeys } from '../infra/redis/redis.module';
 
 @Injectable()
 export class TokenBlacklistService {

@@ -3,8 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { RedisClientType } from 'redis';
-import { DatabaseModule } from './infra/database.module';
-import { RedisModule, REDIS_CLIENT } from './infra/redis.module';
+import { DatabaseModule } from './infra/database/database.module';
+import { RedisModule, REDIS_CLIENT } from './infra/redis/redis.module';
 import { SecurityModule } from './security/security.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AdminMaintenanceInterceptor } from './common/interceptors/admin-maintenance.interceptor';
@@ -17,10 +17,10 @@ import { KycModule } from './module/kyc/kyc.module';
 import { AdminModule } from './module/admin/admin.module';
 import { AuthModule } from './module/auth/auth.module';
 import { IpWhitelistModule } from './module/admin/ip-whitelist.module';
-import { HealthModule } from './module/health/health.module';
+import { HealthModule } from './infra/health/health.module';
 import { SystemConfigurationModule } from './module/system-configuration/system-configuration.module';
-import { QueueModule } from './queue/queue.module';
-import { KafkaModule } from './infra/kafka.module';
+import { QueueModule } from './infra/queue/queue.module';
+import { KafkaModule } from './infra/kafka/kafka.module';
 import { PaymentModule } from './module/payment/payment.module';
 
 @Module({

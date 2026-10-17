@@ -4,6 +4,70 @@ import {
   ECampaignStatus,
 } from '../../../common/enum/campaign.enum';
 import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
+import {
+  ECampaignSortField,
+  ESortField,
+} from '../../../common/enum/sort-fields.enum';
+
+// Cột cho màn danh sách: bỏ các cột jsonb nặng (selling_points, product_benefit…).
+export const CAMPAIGN_LIST_FIELDS = [
+  'id',
+  'code',
+  'status',
+  'title',
+  'objective',
+  'categoryId',
+  'creatorCount',
+  'applicationDeadline',
+  'compensationType',
+  'cashBudget',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+// T07 §5: đoạn đầu của fieldPath → bước wizard (deliverables[2].x → deliverables).
+export const CAMPAIGN_WIZARD_STEPS: Readonly<Record<string, number>> = {
+  title: 1,
+  objective: 1,
+  categoryId: 1,
+  productDescription: 1,
+  productImages: 1,
+  keyMessage: 2,
+  sellingPoints: 2,
+  prohibitedContent: 2,
+  requiredHashtags: 2,
+  requiredMentions: 2,
+  requiredLinks: 2,
+  referenceFiles: 2,
+  deliverables: 3,
+  creatorCount: 4,
+  recruitingStartAt: 4,
+  applicationDeadline: 4,
+  creatorContentCategories: 4,
+  creatorPlatforms: 4,
+  creatorMinFollowers: 4,
+  creatorMinEngagementRate: 4,
+  creatorCities: 4,
+  creatorAudienceNote: 4,
+  compensationType: 5,
+  pricingModel: 5,
+  cashUnitPrice: 5,
+  minCashUnitPrice: 5,
+  maxCashUnitPrice: 5,
+  cashBudget: 5,
+  productBenefit: 5,
+  usageRightsScope: 5,
+  usageRightsKind: 5,
+  usageRightsUntil: 5,
+  cancellationPolicy: 5,
+};
+
+export const CAMPAIGN_SORT_FIELDS = [
+  ESortField.CREATED_AT,
+  ESortField.UPDATED_AT,
+  ECampaignSortField.APPLICATION_DEADLINE,
+  ECampaignSortField.CASH_BUDGET,
+] as const;
 
 export const EDITABLE_CAMPAIGN_STATUSES = [
   ECampaignStatus.DRAFT,
@@ -73,10 +137,7 @@ export const MIN_HOURS_BEFORE_APPLICATION_DEADLINE = 24;
 /** Dùng khi thiếu khoá `campaign.max_product_images`; khớp trần 1–10 ở T06 §2.1. */
 export const MAX_PRODUCT_IMAGES_FALLBACK = 10;
 
-/**
- * Loại nội dung mỗi nền tảng thực sự đăng được. `story` chỉ có ở nền tảng có
- * định dạng đó; `review_article` để mở vì cả bốn đều đăng được bài dài.
- */
+// Loại nội dung mỗi nền tảng thực sự đăng được.
 export const PLATFORM_CONTENT_TYPES: Record<
   ESocialPlatform,
   ECampaignContentType[]

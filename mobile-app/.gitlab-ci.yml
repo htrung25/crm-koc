@@ -1,0 +1,20 @@
+.mobile:
+  extends: .npm
+  variables:
+    APP_DIR: mobile-app
+  cache:
+    key:
+      files: [mobile-app/package-lock.json]
+    paths: [.npm/]
+  rules:
+    - changes: [mobile-app/**/*, .gitlab-ci.yml]
+
+mobile:lint:
+  extends: .mobile
+  script:
+    - npm run lint
+    - npm run format:check
+
+mobile:typecheck:
+  extends: .mobile
+  script: npm run typecheck

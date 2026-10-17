@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -22,16 +23,19 @@ import {
   EUsageRightsKind,
 } from '../../common/enum/campaign.enum';
 import { ESocialPlatform } from '../../common/enum/social-platform.enum';
-import { REDIS_CLIENT, redisKeys } from '../../infra/redis.module';
+import { REDIS_CLIENT, redisKeys } from '../../infra/redis/redis.module';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import {
   CAMPAIGN_CODE_ALPHABET,
   CAMPAIGN_CODE_LENGTH,
   CAMPAIGN_CODE_MAX_ATTEMPTS,
   CAMPAIGN_CODE_PREFIX,
+  CAMPAIGN_CONFIG_GROUP,
   CAMPAIGN_CONFIG_KEY,
   CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
+  CAMPAIGN_LIST_FIELDS,
   CAMPAIGN_STATUS_LABEL,
+  CAMPAIGN_WIZARD_STEPS,
   EDITABLE_CAMPAIGN_STATUSES,
   MAX_PRODUCT_IMAGES_FALLBACK,
   MAX_UNFINISHED_CAMPAIGNS_PER_BRAND,
@@ -41,9 +45,21 @@ import {
 } from './constants/campaign.constants';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
+import { CampaignAsset } from './entities/campaign-asset.entity';
+import { CampaignCategory } from './entities/campaign-category.entity';
+import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
 import type { DeliverableItemDto } from './dto/sync-deliverables.dto';
+import { CampaignFilterDto } from './dto/campaign-filter.dto';
+import { isUUID } from 'class-validator';
+import {
+  applyEqualityFilters,
+  validateListQuery,
+} from '../../common/util/list-query.util';
+import { paginate, PaginatedResult } from '../../common/util/pagination.util';
+import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import type { UpdateCampaignDto } from './dto/update-campaign.dto';
 import type {
+  CampaignListItem,
   CampaignIssue,
   CampaignValidationInput,
   CampaignValidationMode,
@@ -67,9 +83,43 @@ export class CampaignService {
     private readonly deliverableRepository: Repository<CampaignDeliverable>,
     @Inject(REDIS_CLIENT)
     private readonly redis: RedisClientType,
+    @InjectRepository(CampaignAsset)
+    private readonly assetRepository: Repository<CampaignAsset>,
+    @InjectRepository(CampaignCategory)
+    private readonly categoryRepository: Repository<CampaignCategory>,
+    private readonly configService: SystemConfigurationService,
   ) {}
 
-  /** Mở lại bản nháp: campaign + deliverables theo đúng thứ tự position. */
+  async findAll(
+    brandId: string,
+    query: CampaignFilterDto = {},
+  ): Promise<PaginatedResult<CampaignListItem>> {
+    if (typeof brandId !== 'string' || !isUUID(brandId)) {
+      throw new BadRequestException('invalid brandId');
+    }
+    const filters = validateListQuery(CampaignFilterDto, query);
+    const sortBy = filters.sortBy ?? ESortField.UPDATED_AT;
+    const sortOrder = filters.sortOrder ?? ESortOrder.DESC;
+
+    // brand_id luôn nằm trong WHERE, không phụ thuộc query: brand chỉ thấy
+    // campaign của chính mình.
+    const qb = this.campaignRepository
+      .createQueryBuilder('campaign')
+      .select(CAMPAIGN_LIST_FIELDS.map((f) => `campaign.${f}`))
+      .where('campaign.brandId = :brandId', { brandId });
+
+    applyEqualityFilters(qb, 'campaign', { status: filters.status });
+
+    // sortBy đã qua IsIn nên chỉ tên cột do server định nghĩa lọt vào SQL.
+    qb.orderBy(`campaign.${sortBy}`, sortOrder, 'NULLS LAST').addOrderBy(
+      'campaign.id',
+      ESortOrder.ASC,
+    );
+
+    return paginate(qb, filters);
+  }
+
+  /** Mở lại bản nháp: campaign + deliverables + còn thiếu gì để gửi duyệt. */
   async findDetail(brandId: string, id: string): Promise<CampaignDetail> {
     const campaign = await this.campaignRepository.findOne({
       where: { id, brandId },
@@ -78,13 +128,29 @@ export class CampaignService {
       throw new NotFoundException('campaign does not exist');
     }
 
-    return {
-      campaign,
-      deliverables: await this.deliverableRepository.find({
-        where: { campaignId: id },
+    const input = await this.loadValidationInput(campaign);
+    const { warnings } = await this.validateCampaign(input, 'draft');
+    return { campaign, deliverables: input.deliverables, warnings };
+  }
+
+  async loadValidationInput(
+    campaign: Campaign,
+  ): Promise<CampaignValidationInput> {
+    const [deliverables, assets, category, config] = await Promise.all([
+      this.deliverableRepository.find({
+        where: { campaignId: campaign.id },
         order: { position: 'ASC' },
       }),
-    };
+      this.assetRepository.find({
+        where: { campaignId: campaign.id },
+        order: { kind: 'ASC', position: 'ASC' },
+      }),
+      campaign.categoryId
+        ? this.categoryRepository.findOneBy({ id: campaign.categoryId })
+        : Promise.resolve(null),
+      this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP),
+    ]);
+    return { campaign, deliverables, assets, category, config };
   }
 
   async updateDraft(
@@ -92,7 +158,7 @@ export class CampaignService {
     id: string,
     expectedVersion: number,
     dto: UpdateCampaignDto,
-  ): Promise<Campaign> {
+  ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     // Đọc trước rồi mới ghi là an toàn ở đây vì câu UPDATE vẫn mang
     // `version = :expectedVersion`: có ai chen vào giữa thì affected = 0.
     const current = await this.campaignRepository.findOne({
@@ -128,7 +194,13 @@ export class CampaignService {
       throw this.versionConflict(current);
     }
 
-    return this.campaignRepository.findOneByOrFail({ id });
+    // Lưu luôn thành công; warnings chỉ báo còn thiếu gì để gửi duyệt.
+    const saved = await this.campaignRepository.findOneByOrFail({ id });
+    const { warnings } = await this.validateCampaign(
+      await this.loadValidationInput(saved),
+      'draft',
+    );
+    return { ...saved, warnings };
   }
 
   @Transactional()
@@ -288,25 +360,29 @@ export class CampaignService {
       this.moneyIssues(input),
       this.categoryIssues(input),
     ]);
-    const issues = groups.flat();
+    // Thiếu ánh xạ thì null, không ném: không được làm hỏng response lỗi.
+    const issues = groups.flat().map((issue) => ({
+      ...issue,
+      wizardStep:
+        CAMPAIGN_WIZARD_STEPS[issue.fieldPath.split(/[.[]/)[0]] ?? null,
+    }));
 
     return mode !== 'draft'
       ? { errors: issues, warnings: [] }
       : { errors: [], warnings: issues };
   }
 
-  /** Dò từ khoá riêng nhất tới `default`. Nhóm cấu hình do caller nạp sẵn. */
+  // Ngân sách tối thiểu của một campaign
   // eslint-disable-next-line @typescript-eslint/require-await
   async resolveCashFloor(
     config: Record<string, unknown>,
     input: CashFloorInput,
   ): Promise<CashFloorResolution> {
-    // PRODUCT không trả tiền mặt nên KHÔNG có sàn. Trả null chứ không phải 0.
-    if (input.compensationType === ECompensationType.PRODUCT) {
-      return { value: null, sourceKey: null };
-    }
-
-    const keys = this.cashFloorKeys(input);
+    const { cashFloorPrefix, cashFloorDefault } = CAMPAIGN_CONFIG_KEY;
+    const keys = [
+      `${cashFloorPrefix}.${input.compensationType}`,
+      cashFloorDefault,
+    ];
     for (const key of keys) {
       const raw = config[key];
       if (raw === undefined || raw === null) {
@@ -319,20 +395,6 @@ export class CampaignService {
     throw new ServiceUnavailableException(
       `missing cash floor configuration, tried: ${keys.join(', ')}`,
     );
-  }
-
-  private cashFloorKeys(input: CashFloorInput): string[] {
-    const { cashFloorPrefix, cashFloorDefault } = CAMPAIGN_CONFIG_KEY;
-    const compensation = `${cashFloorPrefix}.${input.compensationType}`;
-
-    return [
-      input.platform && input.contentType
-        ? `${compensation}.${input.platform}.${input.contentType}`
-        : null,
-      input.platform ? `${compensation}.${input.platform}` : null,
-      compensation,
-      cashFloorDefault,
-    ].filter((key): key is string => key !== null);
   }
 
   /** Sàn phải là số nguyên không âm; sai kiểu thì hỏng to còn hơn bỏ qua. */
@@ -404,19 +466,14 @@ export class CampaignService {
     return [...issues, ...(await this.compensationRequiredIssues(campaign))];
   }
 
-  /** AC-BRA-006-6: PRODUCT không bắt buộc giá tiền mặt, nhưng phải có hiện vật. */
   // eslint-disable-next-line @typescript-eslint/require-await
   private async compensationRequiredIssues(
     campaign: Campaign,
   ): Promise<CampaignIssue[]> {
     const issues: CampaignIssue[] = [];
     const { compensationType, pricingModel } = campaign;
-    const hasCash =
-      compensationType === ECompensationType.CASH ||
-      compensationType === ECompensationType.HYBRID;
-    const hasProduct =
-      compensationType === ECompensationType.PRODUCT ||
-      compensationType === ECompensationType.HYBRID;
+    const hasCash = compensationType !== null;
+    const hasProduct = compensationType === ECompensationType.HYBRID;
 
     if (hasCash && pricingModel === EPricingModel.FIXED) {
       if (this.isBlank(campaign.cashUnitPrice)) {
@@ -587,6 +644,15 @@ export class CampaignService {
     if (!compensationType || !pricingModel) return [];
 
     const issues: CampaignIssue[] = [];
+    // Ký quỹ cần một con số chắc chắn lúc duyệt
+    if (pricingModel === EPricingModel.NEGOTIABLE) {
+      issues.push({
+        code: EBusinessCode[EBusinessCode.CAMPAIGN_PRICING_UNSUPPORTED],
+        fieldPath: 'pricingModel',
+        message:
+          'negotiable pricing is no longer supported, set a fixed cashUnitPrice',
+      });
+    }
     const min = this.toBigInt(campaign.minCashUnitPrice);
     const max = this.toBigInt(campaign.maxCashUnitPrice);
     const unit = this.toBigInt(campaign.cashUnitPrice);
@@ -617,19 +683,15 @@ export class CampaignService {
       }
     }
 
-    // §5.5: FIXED so cash_unit_price, NEGOTIABLE so min. max không bị ràng trên.
-    const compared =
-      pricingModel === EPricingModel.FIXED
-        ? { value: unit, fieldPath: 'cashUnitPrice' }
-        : { value: min, fieldPath: 'minCashUnitPrice' };
-
-    if (compared.value !== null) {
+    // Sàn áp cho ngân sách cả campaign (số tiền ký quỹ)
+    const budget = this.toBigInt(campaign.cashBudget);
+    if (budget !== null) {
       const floor = await this.resolveCashFloor(config, { compensationType });
-      if (floor.value !== null && compared.value < floor.value) {
+      if (budget < floor.value) {
         issues.push({
           code: EBusinessCode[EBusinessCode.CAMPAIGN_CASH_BELOW_FLOOR],
-          fieldPath: compared.fieldPath,
-          message: `${compared.value} is below the floor of ${floor.value}`,
+          fieldPath: 'cashBudget',
+          message: `campaign budget ${budget} is below the minimum of ${floor.value}`,
           // sourceKey là thứ khiến thông báo giải thích được: brand thấy ngay
           // con số đó đến từ quy tắc nào.
           metadata: {

@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -28,8 +29,6 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-// Đường dẫn tương đối, KHÔNG dùng 'src/...': nest build có rewrite nên dist vẫn
-// chạy, nhưng check-routes.js nạp thẳng src qua ts-node và sẽ không phân giải được.
 import { ERole } from '../../common/enum/roles.enum';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { Roles } from '../../security/roles.decorator';
@@ -37,12 +36,16 @@ import { RolesGuard } from '../../security/roles.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignService } from './campaign.service';
 import type { CampaignDetail } from './campaign.service';
+import type { CampaignIssue } from './types/campaign.types';
 import { CampaignSubmitService } from './campaign-submit.service';
 import {
   CAMPAIGN_IDEMPOTENCY_HEADER,
   MAX_IDEMPOTENCY_KEY_LENGTH,
 } from './constants/campaign.constants';
 import { CampaignCreatedResponseDto } from './dto/campaign-response.dto';
+import { CampaignFilterDto } from './dto/campaign-filter.dto';
+import { CampaignListItemDto } from './dto/campaign-list-item.dto';
+import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
 import {
   CampaignSubmittedResponseDto,
   SubmitCampaignDto,
@@ -63,7 +66,7 @@ export class CampaignController {
     private readonly submitService: CampaignSubmitService,
   ) {}
 
-  @Post()
+  @Post('')
   @ApiOperation({
     summary: 'Create an empty campaign in draft state',
     description:
@@ -104,14 +107,36 @@ export class CampaignController {
     };
   }
 
+  @Get('')
+  @ApiOperation({
+    summary: 'List all campaigns for the brand',
+    description:
+      'Only campaigns of the signed-in brand. Most recently updated first by default (updatedAt DESC).',
+  })
+  @ApiFilterResponse(CampaignListItemDto)
+  @ApiBadRequestResponse({ description: 'Malformed filter or sort value' })
+  @ApiUnauthorizedResponse({
+    description: 'Missing, invalid or expired token',
+  })
+  @ApiForbiddenResponse({ description: 'Not a brand account' })
+  async findAll(
+    @Request() request: { user: AuthenticatedAccount },
+    @Query() query: CampaignFilterDto,
+  ) {
+    return this.campaignService.findAll(request.user.id, query);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Reopen a campaign with its deliverables',
     description:
       'Returns wizardStep so the client can jump back to the step in ' +
-      'progress, and version to send along with the next write.',
+      'progress, and version to send along with the next write. warnings[] ' +
+      'lists what is still missing before submit; it never blocks saving.',
   })
-  @ApiOkResponse({ description: 'Campaign and its deliverable list' })
+  @ApiOkResponse({
+    description: 'Campaign, its deliverable list and draft warnings',
+  })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
@@ -134,7 +159,8 @@ export class CampaignController {
       'Absent field: left untouched. Field set to null: clears the previous ' +
       'value. Only wrong type, too long and invalid enum are rejected — ' +
       'missing data is normal for a draft. cashBudget is computed by the ' +
-      'server and is rejected if sent.',
+      'server and is rejected if sent. The response adds warnings[]: what ' +
+      'is still missing before submit, always with HTTP 200.',
   })
   @ApiQuery({
     name: 'expectedVersion',
@@ -156,7 +182,7 @@ export class CampaignController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query('expectedVersion') expectedVersion: string,
     @Body() dto: UpdateCampaignDto,
-  ): Promise<Campaign> {
+  ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     return this.campaignService.updateDraft(
       request.user.id,
       id,

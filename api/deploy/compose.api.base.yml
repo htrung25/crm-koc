@@ -38,8 +38,6 @@ services:
       REDIS_PORT: '6379'
       KAFKA_BROKERS: kafka:9092
       RUN_MIGRATIONS: 'false'
-    volumes:
-      - uploads:/app/uploads
     depends_on:
       api-migrate:
         condition: service_completed_successfully
@@ -68,7 +66,6 @@ services:
         condition: service_completed_successfully
     logging: *default-logging
     # KHÔNG publish port: worker không phục vụ traffic ngoài.
-    # KHÔNG mount volume uploads.
     networks:
       - internal
 
@@ -76,6 +73,3 @@ networks:
   internal:
     external: true
     name: ${STACK:-staging}_internal
-
-volumes:
-  uploads:

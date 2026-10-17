@@ -15,7 +15,7 @@ import {
 import { ESessionEventType } from '../common/enum/session-event-types.enum';
 import { SessionEventService } from './session-event.service';
 import { SESSION_FUNCTIONS } from '../../scripts/session.scripts.js';
-import { callAuthRedisFunction } from '../infra/redis-functions';
+import { callAuthRedisFunction } from '../infra/redis/redis-functions';
 import { requireDeviceId } from '../common/util/device-binding.util';
 
 export interface AdminSession {

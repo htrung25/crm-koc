@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -29,12 +30,15 @@ import {
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { ERole } from '../../common/enum/roles.enum';
 import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
+import { KycService } from '../kyc/kyc.service';
 import {
   WITHDRAWAL_CODE_ALPHABET,
   WITHDRAWAL_CODE_LENGTH,
   WITHDRAWAL_CODE_PREFIX,
   WITHDRAWAL_FEE_PERCENT_KEY,
+  WITHDRAWAL_USER_FIELDS,
 } from './constants/payment.constants';
+import type { WithdrawalItem } from './types/payment.types';
 
 @Injectable()
 export class WithdrawalService {
@@ -48,6 +52,7 @@ export class WithdrawalService {
     @InjectRepository(BankAccount)
     private readonly bankAccountRepository: Repository<BankAccount>,
     private readonly configService: SystemConfigurationService,
+    private readonly kycService: KycService,
   ) {}
 
   async createWithdrawal(
@@ -57,6 +62,14 @@ export class WithdrawalService {
     idempotencyKey?: string,
   ): Promise<Withdrawal> {
     assertPaymentRole(role);
+    // KYC tính theo (account, role): account có cả hai vai trò phải KYC đúng
+    // vai trò đang dùng. isVerified đã coi hồ sơ quá expiresAt là chưa KYC.
+    if (!(await this.kycService.isVerified(accountId, role))) {
+      throw new ForbiddenException({
+        businessCode: EBusinessCode.WITHDRAWAL_KYC_REQUIRED,
+        message: 'kyc must be verified before withdrawing',
+      });
+    }
 
     if (idempotencyKey) {
       const existing = await this.withdrawalRepository.findOneBy({
@@ -127,7 +140,7 @@ export class WithdrawalService {
     if (!walletId) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.WITHDRAWAL_INSUFFICIENT_BALANCE,
-        message: 'available balance is not enough for this withdrawal',
+        message: 'available balance is less than the withdrawal amount',
       });
     }
 
@@ -185,7 +198,7 @@ export class WithdrawalService {
   async findAll(
     accountId: string,
     query: WithdrawalFilterDto = {},
-  ): Promise<PaginatedResult<Withdrawal>> {
+  ): Promise<PaginatedResult<WithdrawalItem>> {
     if (typeof accountId !== 'string' || !isUUID(accountId)) {
       throw new BadRequestException('invalid accountId');
     }
@@ -196,10 +209,28 @@ export class WithdrawalService {
     // sortBy đã qua IsIn nên chỉ có tên cột do server định nghĩa lọt vào SQL.
     const qb = this.withdrawalRepository
       .createQueryBuilder('withdrawal')
+      .select(WITHDRAWAL_USER_FIELDS.map((f) => `withdrawal.${f}`))
       .where('withdrawal.accountId = :accountId', { accountId })
       .orderBy(`withdrawal.${sortBy}`, sortOrder)
       .addOrderBy('withdrawal.id', ESortOrder.ASC);
 
     return paginate(qb, filters);
+  }
+
+  async findOne(accountId: string, id: string): Promise<WithdrawalItem> {
+    // Ràng accountId trong WHERE: lệnh của người khác trả 404, không 403,
+    // để không xác nhận id đó có tồn tại.
+    const withdrawal = await this.withdrawalRepository
+      .createQueryBuilder('withdrawal')
+      .select(WITHDRAWAL_USER_FIELDS.map((f) => `withdrawal.${f}`))
+      .where('withdrawal.id = :id AND withdrawal.accountId = :accountId', {
+        id,
+        accountId,
+      })
+      .getOne();
+    if (!withdrawal) {
+      throw new NotFoundException('withdrawal does not exist');
+    }
+    return withdrawal;
   }
 }

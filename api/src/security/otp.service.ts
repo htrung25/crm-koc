@@ -8,9 +8,9 @@ import {
   OTP_RESEND_PREFIX,
 } from '../common/constants/otp.constants';
 import { EOtpResult } from '../common/enum/otp-result.enum';
-import { REDIS_CLIENT } from '../infra/redis.module';
+import { REDIS_CLIENT } from '../infra/redis/redis.module';
 import { OTP_FUNCTIONS } from '../../scripts/otp.scripts.js';
-import { callAuthRedisFunction } from '../infra/redis-functions';
+import { callAuthRedisFunction } from '../infra/redis/redis-functions';
 
 @Injectable()
 export class OtpService {

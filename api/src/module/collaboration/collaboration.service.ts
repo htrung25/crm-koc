@@ -14,7 +14,9 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { Transactional } from 'typeorm-transactional';
+import { EscrowService } from '../payment/escrow.service';
 import { EAccountStatus } from '../../common/enum/account-statuses.enum';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
@@ -37,22 +39,18 @@ import { CampaignService } from '../brand/campaign.service';
 import { Campaign } from '../brand/entities/campaign.entity';
 import { SocialAccount } from '../creator/entities/social-account.entity';
 import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
-import { CAMPAIGN_CONFIG_GROUP } from '../brand/constants/campaign.constants';
 import { CAMPAIGN_STATUS_LABEL } from '../brand/constants/campaign.constants';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import {
   ECampaignStatus,
-  ECompensationType,
   EPricingModel,
 } from '../../common/enum/campaign.enum';
 import type { CampaignIssue } from '../brand/types/campaign.types';
-import {
-  CollaborationFilterDto,
-  CreateCollaborationDto,
-} from './dto/collaboration.dto';
-import { assertSortField } from './constants/collaboration.constants';
+import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
+import { CreateCollaborationDto } from './dto/create-collaboration.dto';
+import { assertSortField } from './util/collaboration.util';
 import { Collaboration } from './entities/collaboration.entity';
-import { CollaborationActor } from './types/collaboration.types';
+import type { CollaborationActor } from './types/collaboration.types';
 import { CollaborationListItem } from './types/collaboration.types';
 
 @Injectable()
@@ -70,6 +68,7 @@ export class CollaborationService {
     private readonly configService: SystemConfigurationService,
     private readonly brandProfileService: BrandProfileService,
     private readonly creatorProfileService: CreatorProfileService,
+    private readonly escrowService: EscrowService,
   ) {}
 
   async create(
@@ -111,26 +110,25 @@ export class CollaborationService {
 
     // 4b. Campaign phải thuộc chính brand đang gọi, đã được duyệt, và giá phải
     // khớp cam kết của nó. Một truy vấn cho cả ba việc.
-    let warnings: CampaignIssue[] = [];
-    if (dto.campaignId) {
-      const campaign = await this.campaignRepository.findOne({
-        where: { id: dto.campaignId, brandId },
-      });
-      if (!campaign) {
-        throw new NotFoundException('campaign does not exist');
-      }
-
-      this.assertCampaignApproved(campaign);
-      await this.assertPriceMatchesCampaign(campaign, dto.agreedPrice);
-      warnings = await this.creatorCriteriaWarnings(campaign, dto.creatorId);
+    const campaign = await this.campaignRepository.findOne({
+      where: { id: dto.campaignId, brandId },
+    });
+    if (!campaign) {
+      throw new NotFoundException('campaign does not exist');
     }
+    this.assertCampaignApproved(campaign);
+    this.assertPriceMatchesCampaign(campaign, dto.agreedPrice);
+    const warnings = await this.creatorCriteriaWarnings(
+      campaign,
+      dto.creatorId,
+    );
 
     // Kiểm tra sớm để trả lỗi rõ ràng; unique index mới là chốt chống race.
     const open = await this.collaborationRepository.findOne({
       where: {
         brandId,
         creatorId: dto.creatorId,
-        campaignId: dto.campaignId ?? IsNull(),
+        campaignId: dto.campaignId,
         status: In(OPEN_STATUSES),
       },
       select: { id: true },
@@ -145,10 +143,9 @@ export class CollaborationService {
     const collaboration = this.collaborationRepository.create({
       brandId,
       creatorId: dto.creatorId,
-      campaignId: dto.campaignId ?? null,
+      campaignId: dto.campaignId,
       status: ECollaborationStatus.PENDING,
-      agreedPrice:
-        dto.agreedPrice === undefined ? null : String(dto.agreedPrice),
+      agreedPrice: String(dto.agreedPrice),
     });
 
     // 8. Entity trùng khít CollaborationDto nên trả thẳng, không map lại.
@@ -181,27 +178,10 @@ export class CollaborationService {
     });
   }
 
-  private async assertPriceMatchesCampaign(
+  private assertPriceMatchesCampaign(
     campaign: Campaign,
-    agreedPrice?: number,
-  ): Promise<void> {
-    if (campaign.compensationType === ECompensationType.PRODUCT) {
-      if (agreedPrice) {
-        throw new UnprocessableEntityException({
-          businessCode: EBusinessCode.CAMPAIGN_BUDGET_MISMATCH,
-          message: 'campaign pays in product only, agreedPrice must be empty',
-        });
-      }
-      return;
-    }
-
-    if (agreedPrice === undefined) {
-      throw new UnprocessableEntityException({
-        businessCode: EBusinessCode.CAMPAIGN_BUDGET_MISMATCH,
-        message: 'agreedPrice is required for a campaign that pays cash',
-      });
-    }
-
+    agreedPrice: number,
+  ): void {
     const price = BigInt(agreedPrice);
 
     if (campaign.pricingModel === EPricingModel.FIXED) {
@@ -224,20 +204,6 @@ export class CollaborationService {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.CAMPAIGN_PRICE_RANGE_INVALID,
         message: `agreedPrice must be within [${min ?? '-'}, ${max ?? '-'}]`,
-      });
-    }
-
-    // Sàn đọc theo cấu hình HIỆN HÀNH, không phải applied_policy lúc gửi duyệt:
-    // sàn tăng sau khi campaign được duyệt thì hợp tác mới vẫn phải theo sàn mới.
-    const config = await this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP);
-    const floor = await this.campaignService.resolveCashFloor(config, {
-      compensationType: campaign.compensationType!,
-    });
-    if (floor.value !== null && price < floor.value) {
-      throw new UnprocessableEntityException({
-        businessCode: EBusinessCode.CAMPAIGN_CASH_BELOW_FLOOR,
-        message: `${price} is below the floor of ${floor.value}`,
-        metadata: { floor: floor.value.toString(), sourceKey: floor.sourceKey },
       });
     }
   }
@@ -274,8 +240,7 @@ export class CollaborationService {
       });
     }
 
-    // So trên nền tảng TỐT NHẤT của creator, không phải tổng: campaign yêu cầu
-    // một kênh đạt ngưỡng, không phải cộng dồn mọi kênh.
+    // So trên: campaign yêu cầu một kênh đạt ngưỡng, không phải cộng dồn mọi kênh.
     if (minFollowers !== null) {
       const best = accounts.reduce(
         (max, a) =>
@@ -370,6 +335,7 @@ export class CollaborationService {
     return paginate(qb, query);
   }
 
+  @Transactional()
   async updateStatus(
     actor: CollaborationActor,
     id: string,
@@ -383,6 +349,13 @@ export class CollaborationService {
     }
 
     this.assertTransition(collab.status, next, actor.role);
+
+    if (next === ECollaborationStatus.ACTIVE && collab.proposedPrice !== null) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.COLLABORATION_PRICE_PROPOSAL_OPEN,
+        message: `a price of ${collab.proposedPrice} is still proposed, accept or withdraw it first`,
+      });
+    }
 
     const patch: Partial<Collaboration> = { status: next };
     // Chỉ ghi lần đầu vào trạng thái đó: quay lại qua ngả DISPUTED hay bị trả
@@ -402,7 +375,110 @@ export class CollaborationService {
       );
     }
 
+    if (next === ECollaborationStatus.COMPLETED) {
+      await this.escrowService.payout(collab);
+    } else if (next === ECollaborationStatus.CANCELLED) {
+      await this.escrowService.refund(collab);
+    }
+
     return this.collaborationRepository.findOneByOrFail({ id });
+  }
+
+  // Thương lượng chỉ khi còn PENDING.
+  async proposePrice(
+    actor: CollaborationActor,
+    id: string,
+    price: number,
+  ): Promise<Collaboration> {
+    const collab = await this.findPendingFor(actor, id);
+    const campaign = await this.campaignRepository.findOneByOrFail({
+      id: collab.campaignId!,
+    });
+    const floor = campaign.cashUnitPrice;
+    if (floor !== null && BigInt(price) < BigInt(floor)) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_BUDGET_MISMATCH,
+        message: `proposed price must not be lower than the campaign price of ${floor}`,
+      });
+    }
+
+    const result = await this.collaborationRepository.update(
+      { id, status: ECollaborationStatus.PENDING },
+      { proposedPrice: String(price), proposedBy: this.partyOf(actor) },
+    );
+    if (result.affected === 0) {
+      throw new ConflictException(
+        'collaboration was changed by someone else, reload and try again',
+      );
+    }
+    return this.collaborationRepository.findOneByOrFail({ id });
+  }
+
+  // Bên còn lại chấp nhận: giá chốt có hiệu lực, chênh lệch đi qua ký quỹ.
+  @Transactional()
+  async acceptPrice(
+    actor: CollaborationActor,
+    id: string,
+  ): Promise<Collaboration> {
+    const collab = await this.findPendingFor(actor, id, true);
+    if (collab.proposedPrice === null) {
+      throw new UnprocessableEntityException('there is no price to accept');
+    }
+    if (collab.proposedBy === this.partyOf(actor)) {
+      throw new UnprocessableEntityException(
+        'the other party must accept your proposal',
+      );
+    }
+
+    const delta = BigInt(collab.proposedPrice) - BigInt(collab.agreedPrice!);
+    await this.escrowService.adjust(collab, delta);
+    await this.collaborationRepository.update(id, {
+      agreedPrice: collab.proposedPrice,
+      proposedPrice: null,
+      proposedBy: null,
+    });
+    return this.collaborationRepository.findOneByOrFail({ id });
+  }
+
+  // Người đề xuất rút lại, hoặc bên kia từ chối: giá cũ giữ nguyên.
+  async withdrawPrice(
+    actor: CollaborationActor,
+    id: string,
+  ): Promise<Collaboration> {
+    await this.findPendingFor(actor, id);
+    await this.collaborationRepository.update(
+      { id, status: ECollaborationStatus.PENDING },
+      { proposedPrice: null, proposedBy: null },
+    );
+    return this.collaborationRepository.findOneByOrFail({ id });
+  }
+
+  // lock = true khoá dòng tới hết transaction: hai lần chấp nhận song song không trừ ví hai lần.
+  private async findPendingFor(
+    actor: CollaborationActor,
+    id: string,
+    lock = false,
+  ): Promise<Collaboration> {
+    const collab = await this.collaborationRepository.findOne({
+      where: { id },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+    if (
+      !collab ||
+      (collab.brandId !== actor.id && collab.creatorId !== actor.id)
+    ) {
+      throw new NotFoundException('collaboration not found');
+    }
+    if (collab.status !== ECollaborationStatus.PENDING) {
+      throw new UnprocessableEntityException(
+        `price can only be negotiated while the collaboration is ${STATUS_LABEL[ECollaborationStatus.PENDING]}`,
+      );
+    }
+    return collab;
+  }
+
+  private partyOf(actor: CollaborationActor): ERole.BRAND | ERole.CREATOR {
+    return actor.role === ERole.BRAND ? ERole.BRAND : ERole.CREATOR;
   }
 
   /** Admin xem được tất cả; hai bên còn lại chỉ xem hợp tác của mình. */

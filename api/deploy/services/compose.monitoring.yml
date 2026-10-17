@@ -1,0 +1,25 @@
+name: crm-koc-monitoring
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.5
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3003:3001'
+    volumes:
+      - kuma-data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+    # api-worker không publish cổng: Kuma phải vào network của stack mới gọi
+    # được http://api-worker:3000/health/ready. Bật prod thì thêm prod_internal.
+    networks: [default, staging_internal]
+
+networks:
+  staging_internal:
+    external: true
+
+volumes:
+  kuma-data:

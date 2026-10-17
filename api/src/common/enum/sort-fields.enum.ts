@@ -8,6 +8,11 @@ export enum ESortOrder {
   DESC = 'DESC',
 }
 
+export enum ECampaignSortField {
+  APPLICATION_DEADLINE = 'applicationDeadline',
+  CASH_BUDGET = 'cashBudget',
+}
+
 export enum EAccountSortField {
   NAME = 'name',
   EMAIL = 'email',

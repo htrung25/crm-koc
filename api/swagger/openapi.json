@@ -2036,6 +2036,110 @@
         "tags": [
           "Brand-Campaign"
         ]
+      },
+      "get": {
+        "description": "Only campaigns of the signed-in brand. Most recently updated first by default (updatedAt DESC).",
+        "operationId": "CampaignController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ECampaignStatus"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "updatedAt",
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "applicationDeadline",
+                "cashBudget"
+              ]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ESortOrder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignListItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed filter or sort value"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "Not a brand account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List all campaigns for the brand",
+        "tags": [
+          "Brand-Campaign"
+        ]
       }
     },
     "/brand/campaigns/{id}": {
@@ -3036,6 +3140,610 @@
         ]
       }
     },
+    "/payment/bank-accounts": {
+      "post": {
+        "description": "Creates a new bank account for the authenticated user",
+        "operationId": "BankAccountController_createBankAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Create a new bank account",
+        "tags": [
+          "Bank Accounts"
+        ]
+      },
+      "get": {
+        "description": "Retrieves a list of all bank accounts for the authenticated user",
+        "operationId": "BankAccountController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bankCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "name": "bankNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 34,
+              "type": "string"
+            }
+          },
+          {
+            "name": "bankName",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "name": "isDefault",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "createdAt",
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "bankCode",
+                "bankName",
+                "isDefault"
+              ]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "DESC",
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A list of all bank accounts"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Get all bank accounts",
+        "tags": [
+          "Bank Accounts"
+        ]
+      }
+    },
+    "/payment/bank-accounts/{id}": {
+      "patch": {
+        "description": "Only the owner can update. Absent fields are left untouched.",
+        "operationId": "BankAccountController_updateBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBankAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bank account updated"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "404": {
+            "description": "Bank account does not exist or belongs to another account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Update a bank account",
+        "tags": [
+          "Bank Accounts"
+        ]
+      },
+      "delete": {
+        "operationId": "BankAccountController_removeBankAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bank account deleted"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "404": {
+            "description": "Bank account does not exist or belongs to another account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Delete a bank account",
+        "tags": [
+          "Bank Accounts"
+        ]
+      }
+    },
+    "/payment/withdrawals": {
+      "post": {
+        "description": "Moves amount from available to locked balance and creates a pending withdrawal for admin review. Fee is taken from amount at the current rate. Replaying the same Idempotency-Key returns the first withdrawal.",
+        "operationId": "WithdrawalController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Client-generated string, uuid recommended.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Withdrawal created, status pending"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator or brand account"
+          },
+          "404": {
+            "description": "Bank account does not exist"
+          },
+          "422": {
+            "description": "Available balance is not enough"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Request a withdrawal",
+        "tags": [
+          "Withdrawals"
+        ]
+      },
+      "get": {
+        "description": "Paginated withdrawal history of the authenticated account",
+        "operationId": "WithdrawalController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "createdAt",
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "amount"
+              ]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "DESC",
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of withdrawals"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List my withdrawals",
+        "tags": [
+          "Withdrawals"
+        ]
+      }
+    },
+    "/payment/withdrawals/{id}": {
+      "get": {
+        "description": "Status, fee, net amount and the bank snapshot taken when it was created",
+        "operationId": "WithdrawalController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawal detail"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "404": {
+            "description": "Withdrawal does not exist or belongs to another account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Get one of my withdrawals",
+        "tags": [
+          "Withdrawals"
+        ]
+      }
+    },
+    "/payment/deposits/sepay": {
+      "post": {
+        "description": "Returns a VietQR image URL and the transfer content. The wallet is credited automatically when SePay reports the transfer; poll GET /payment/deposits/:id for the status.",
+        "operationId": "DepositController_createSepay",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Deposit created, status pending"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator or brand account"
+          },
+          "503": {
+            "description": "Bank transfer deposit is not configured on the server"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Create a bank transfer deposit (SePay QR)",
+        "tags": [
+          "Deposits"
+        ]
+      }
+    },
+    "/payment/deposits": {
+      "get": {
+        "operationId": "DepositController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of deposits, newest first"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List my deposits",
+        "tags": [
+          "Deposits"
+        ]
+      }
+    },
+    "/payment/deposits/{id}": {
+      "get": {
+        "operationId": "DepositController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deposit with QR and transfer content"
+          },
+          "404": {
+            "description": "Deposit does not exist"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Get one of my deposits with its QR",
+        "tags": [
+          "Deposits"
+        ]
+      }
+    },
+    "/payment/webhooks/sepay": {
+      "post": {
+        "description": "Called by SePay with header \"Authorization: Apikey <key>\". Always answers {\"success\": true} once the transfer is handled or ignored, so SePay stops retrying.",
+        "operationId": "SepayWebhookController_sepay",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{\"success\": true}"
+          },
+          "401": {
+            "description": "Wrong or missing API key"
+          }
+        },
+        "summary": "SePay bank transfer webhook",
+        "tags": [
+          "Webhooks"
+        ]
+      }
+    },
+    "/payment/wallet": {
+      "get": {
+        "operationId": "WalletController_getMyWallet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "availableBalance can be withdrawn; lockedBalance is held by pending withdrawals"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator or brand account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Get my wallet balance",
+        "tags": [
+          "Wallet"
+        ]
+      }
+    },
+    "/payment/wallet/transactions": {
+      "get": {
+        "description": "Signed amount: positive is money in, negative is money out. Exactly one of collaborationId, withdrawalId, depositId tells the source.",
+        "operationId": "WalletController_findMyTransactions",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of transactions, newest first"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator or brand account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List my wallet transactions",
+        "tags": [
+          "Wallet"
+        ]
+      }
+    },
     "/creator/profile/me": {
       "get": {
         "operationId": "CreatorProfileController_getMe",
@@ -3641,6 +4349,139 @@
         ]
       }
     },
+    "/brand/collaborations/{id}/price-proposal": {
+      "post": {
+        "description": "Không thấp hơn giá campaign. Đề xuất mới đè đề xuất cũ; creator chấp nhận thì giá mới có hiệu lực.",
+        "operationId": "BrandCollaborationController_proposePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposePriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "Not pending, or price is below the campaign price"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Propose a new price while the collaboration is pending",
+        "tags": [
+          "Collaboration"
+        ]
+      },
+      "delete": {
+        "operationId": "BrandCollaborationController_withdrawPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collaboration not found, or not yours"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Withdraw or decline the open price proposal",
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
+    "/brand/collaborations/{id}/price-proposal/accept": {
+      "post": {
+        "description": "Phần chênh so với giá cũ bị trừ thêm từ ví vào ký quỹ campaign (giảm giá thì hoàn lại).",
+        "operationId": "BrandCollaborationController_acceptPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "No proposal, own proposal, or wallet cannot cover the difference"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Accept the creator's proposed price",
+        "tags": [
+          "Collaboration"
+        ]
+      }
+    },
     "/creator/collaborations": {
       "get": {
         "operationId": "CreatorCollaborationController_findAll",
@@ -3867,190 +4708,46 @@
         ]
       }
     },
-    "/payment/bank-accounts": {
+    "/creator/collaborations/{id}/price-proposal": {
       "post": {
-        "description": "Creates a new bank account for the authenticated user",
-        "operationId": "BankAccountController_createBankAccount",
-        "parameters": [],
+        "description": "Không thấp hơn giá campaign. Đề xuất mới đè đề xuất cũ; brand chấp nhận thì giá mới có hiệu lực.",
+        "operationId": "CreatorCollaborationController_proposePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BankAccountDto"
+                "$ref": "#/components/schemas/ProposePriceDto"
               }
             }
           }
         },
         "responses": {
-          "201": {
+          "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BankAccountDto"
+                  "$ref": "#/components/schemas/CollaborationDto"
                 }
               }
             }
           },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Create a new bank account",
-        "tags": [
-          "Bank Accounts"
-        ]
-      },
-      "get": {
-        "description": "Retrieves a list of all bank accounts for the authenticated user",
-        "operationId": "BankAccountController_findAll",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "bankCode",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 32,
-              "type": "string"
-            }
-          },
-          {
-            "name": "bankNumber",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 34,
-              "type": "string"
-            }
-          },
-          {
-            "name": "bankName",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 255,
-              "type": "string"
-            }
-          },
-          {
-            "name": "isDefault",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "sortBy",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "createdAt",
-              "type": "string",
-              "enum": [
-                "createdAt",
-                "updatedAt",
-                "bankCode",
-                "bankName",
-                "isDefault"
-              ]
-            }
-          },
-          {
-            "name": "sortOrder",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "DESC",
-              "type": "string",
-              "enum": [
-                "ASC",
-                "DESC"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A list of all bank accounts"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Get all bank accounts",
-        "tags": [
-          "Bank Accounts"
-        ]
-      }
-    },
-    "/payment/bank-accounts/{id}": {
-      "patch": {
-        "description": "Only the owner can update. Absent fields are left untouched.",
-        "operationId": "BankAccountController_updateBankAccount",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBankAccountDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Bank account updated"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
           "404": {
-            "description": "Bank account does not exist or belongs to another account"
+            "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "Not pending, or price is below the campaign price"
           }
         },
         "security": [
@@ -4058,13 +4755,13 @@
             "access-token": []
           }
         ],
-        "summary": "Update a bank account",
+        "summary": "Propose a new price while the collaboration is pending",
         "tags": [
-          "Bank Accounts"
+          "Collaboration"
         ]
       },
       "delete": {
-        "operationId": "BankAccountController_removeBankAccount",
+        "operationId": "CreatorCollaborationController_withdrawPrice",
         "parameters": [
           {
             "name": "id",
@@ -4077,13 +4774,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Bank account deleted"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Bank account does not exist or belongs to another account"
+            "description": "Collaboration not found, or not yours"
           }
         },
         "security": [
@@ -4091,125 +4792,41 @@
             "access-token": []
           }
         ],
-        "summary": "Delete a bank account",
+        "summary": "Withdraw or decline the open price proposal",
         "tags": [
-          "Bank Accounts"
+          "Collaboration"
         ]
       }
     },
-    "/payment/withdrawals": {
+    "/creator/collaborations/{id}/price-proposal/accept": {
       "post": {
-        "description": "Moves amount from available to locked balance and creates a pending withdrawal for admin review. Fee is taken from amount at the current rate. Replaying the same Idempotency-Key returns the first withdrawal.",
-        "operationId": "WithdrawalController_create",
+        "operationId": "CreatorCollaborationController_acceptPrice",
         "parameters": [
           {
-            "name": "Idempotency-Key",
-            "required": false,
-            "in": "header",
-            "description": "Client-generated string, uuid recommended.",
+            "name": "id",
+            "required": true,
+            "in": "path",
             "schema": {
               "type": "string"
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawalDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Withdrawal created, status pending"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Not a creator or brand account"
-          },
-          "404": {
-            "description": "Bank account does not exist"
-          },
-          "422": {
-            "description": "Available balance is not enough"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Request a withdrawal",
-        "tags": [
-          "Withdrawals"
-        ]
-      },
-      "get": {
-        "description": "Paginated withdrawal history of the authenticated account",
-        "operationId": "WithdrawalController_findAll",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "sortBy",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "createdAt",
-              "type": "string",
-              "enum": [
-                "createdAt",
-                "updatedAt",
-                "amount"
-              ]
-            }
-          },
-          {
-            "name": "sortOrder",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "DESC",
-              "type": "string",
-              "enum": [
-                "ASC",
-                "DESC"
-              ]
-            }
-          }
-        ],
         "responses": {
           "200": {
-            "description": "A page of withdrawals"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
           },
-          "401": {
-            "description": "Token is missing, invalid or expired"
+          "404": {
+            "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "No proposal, own proposal, or brand wallet cannot cover the difference"
           }
         },
         "security": [
@@ -4217,9 +4834,9 @@
             "access-token": []
           }
         ],
-        "summary": "List my withdrawals",
+        "summary": "Accept the brand's proposed price",
         "tags": [
-          "Withdrawals"
+          "Collaboration"
         ]
       }
     },
@@ -5627,6 +6244,100 @@
           "wizardStep"
         ]
       },
+      "ECampaignStatus": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "CampaignListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "CMP-9KN0CYKR"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "objective": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "awareness",
+              "engagement",
+              "traffic",
+              "sales"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "creatorCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "applicationDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "cash",
+              "hybrid"
+            ]
+          },
+          "cashBudget": {
+            "type": "string",
+            "nullable": true,
+            "example": "3000000"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "title",
+          "objective",
+          "categoryId",
+          "creatorCount",
+          "applicationDeadline",
+          "compensationType",
+          "cashBudget",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "UpdateCampaignDto": {
         "type": "object",
         "properties": {
@@ -5774,7 +6485,6 @@
             "type": "string",
             "enum": [
               "cash",
-              "product",
               "hybrid"
             ]
           },
@@ -6253,6 +6963,46 @@
           "status"
         ]
       },
+      "BankAccountDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateBankAccountDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "WithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "bankAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bank account to receive money"
+          },
+          "amount": {
+            "type": "string",
+            "example": "1000000",
+            "description": "Whole VND deducted from the wallet, fee included. Fee is rounded to whole VND."
+          }
+        },
+        "required": [
+          "bankAccountId",
+          "amount"
+        ]
+      },
+      "DepositDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "example": "500000",
+            "description": "Amount in VND, integer"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
       "ECreatorContent": {
         "type": "string",
         "enum": [
@@ -6600,6 +7350,20 @@
             "nullable": true,
             "example": "1500000.00"
           },
+          "proposedPrice": {
+            "type": "string",
+            "nullable": true,
+            "example": "2000000"
+          },
+          "proposedBy": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "brand",
+              "creator"
+            ],
+            "description": "Bên đã đề xuất; bên còn lại mới được chấp nhận"
+          },
           "startedAt": {
             "format": "date-time",
             "type": "string",
@@ -6636,6 +7400,8 @@
           "campaignId",
           "status",
           "agreedPrice",
+          "proposedPrice",
+          "proposedBy",
           "startedAt",
           "submittedAt",
           "completedAt",
@@ -6653,17 +7419,18 @@
           },
           "campaignId": {
             "type": "string",
-            "format": "uuid",
-            "description": "Bỏ trống nếu thoả thuận trực tiếp, không qua chiến dịch"
+            "format": "uuid"
           },
           "agreedPrice": {
             "type": "number",
-            "minimum": 0,
+            "minimum": 1,
             "example": 1500000
           }
         },
         "required": [
-          "creatorId"
+          "creatorId",
+          "campaignId",
+          "agreedPrice"
         ]
       },
       "UpdateCollaborationStatusDto": {
@@ -6681,31 +7448,17 @@
           "status"
         ]
       },
-      "BankAccountDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "UpdateBankAccountDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "WithdrawalDto": {
+      "ProposePriceDto": {
         "type": "object",
         "properties": {
-          "bankAccountId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Bank account to receive money"
-          },
-          "amount": {
-            "type": "string",
-            "example": "1000000.00",
-            "description": "Amount deducted from the wallet, fee included"
+          "price": {
+            "type": "number",
+            "minimum": 1,
+            "example": 2000000
           }
         },
         "required": [
-          "bankAccountId",
-          "amount"
+          "price"
         ]
       }
     }

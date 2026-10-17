@@ -28,9 +28,43 @@ export const WITHDRAWAL_IDEMPOTENCY_HEADER = 'Idempotency-Key';
 /** Khớp varchar(128) của withdrawals.idempotency_key. */
 export const MAX_WITHDRAWAL_IDEMPOTENCY_KEY_LENGTH = 128;
 
-/** numeric(15,2): tối đa 13 chữ số phần nguyên, 2 chữ số thập phân. */
-export const WITHDRAWAL_AMOUNT_PATTERN = /^\d{1,13}(\.\d{1,2})?$/;
+// Số nguyên VND; nhận đuôi ".00" cho client cũ.
+export const WITHDRAWAL_AMOUNT_PATTERN = /^\d{1,13}(\.0{1,2})?$/;
+
+// Const dữ liệu nội bộ của admin và hệ thống.
+export const WITHDRAWAL_USER_FIELDS = [
+  'id',
+  'bankAccountId',
+  'bankCode',
+  'bankNumber',
+  'bankName',
+  'accountHolderName',
+  'amount',
+  'fee',
+  'netAmount',
+  'currency',
+  'status',
+  'rejectReason',
+  'transactionCode',
+  'bankTransactionId',
+  'processedAt',
+  'createdAt',
+  'updatedAt',
+] as const;
 
 export const WITHDRAWAL_CODE_PREFIX = 'WD-';
 export const WITHDRAWAL_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const WITHDRAWAL_CODE_LENGTH = 10;
+
+// Chuyển khoản ngân hàng chỉ nhận số nguyên VND.
+export const DEPOSIT_AMOUNT_PATTERN = /^\d{1,13}$/;
+
+// Không dấu gạch, không ký tự dễ nhầm (0/O, 1/I): ngân hàng hay bỏ ký tự đặc
+// biệt trong nội dung chuyển khoản, người dùng gõ tay cũng ít sai.
+export const DEPOSIT_CODE_PREFIX = 'NAP';
+export const DEPOSIT_CODE_LENGTH = 10;
+export const DEPOSIT_CODE_PATTERN = /NAP[23456789A-HJ-NP-Z]{10}/;
+
+export const SEPAY_QR_BASE_URL = 'https://vietqr.app/img';
+export const SEPAY_AUTH_SCHEME = 'Apikey';
+export const SEPAY_TRANSFER_IN = 'in';

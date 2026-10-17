@@ -3,7 +3,6 @@ import {
   ECampaignStatus,
   ECompensationType,
 } from '../../../common/enum/campaign.enum';
-import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
 import { Campaign } from '../entities/campaign.entity';
 import { CampaignAsset } from '../entities/campaign-asset.entity';
 import { CampaignCategory } from '../entities/campaign-category.entity';
@@ -14,7 +13,6 @@ import {
 
 export type { CampaignDeliverableDuration };
 
-/** Quyền lợi hiện vật. Chỉ có nghĩa khi compensationType là PRODUCT/HYBRID. */
 export interface CampaignProductBenefit {
   description: string;
   quantity: number;
@@ -36,27 +34,22 @@ export interface CampaignAppliedPolicy {
 
 export interface CashFloorInput {
   compensationType: ECompensationType;
-  platform?: ESocialPlatform | null;
-  contentType?: string | null;
 }
 
 export interface CashFloorResolution {
-  /** null = không áp sàn tiền mặt (campaign chỉ trả bằng sản phẩm). */
-  value: bigint | null;
-  /** Khoá đã dùng. Đi kèm value để thông báo lỗi giải thích được. */
-  sourceKey: string | null;
+  /** Ngân sách tối thiểu (VND) của cả campaign. */
+  value: bigint;
+  sourceKey: string;
 }
 
-/**
- * `draft` biến mọi phát hiện thành warnings và không chặn; `submit` biến chúng
- * thành errors. Approve dùng chung luật, cho phép mốc mở tuyển đã trôi qua.
- */
 export interface CampaignIssue {
   /** Tên constraint cho lỗi field, tên hằng EBusinessCode cho luật nghiệp vụ. */
   code: string;
   fieldPath: string;
   message: string;
   metadata?: Record<string, unknown>;
+  /** Bước của wizard chứa field này; null khi field không thuộc bước nào. */
+  wizardStep?: number | null;
 }
 
 export interface CampaignValidationResult {
@@ -82,7 +75,6 @@ export interface CampaignActor {
 /* Cột được phép đổi kèm transition: submittedAt, approvedAt, cancelReasonCode...*/
 export interface CampaignTransitionInput {
   campaignId: string;
-  /** Truyền khi actor là brand: ràng quyền sở hữu ngay trong câu UPDATE. */
   brandId?: string;
   /** Bỏ trống cho SYSTEM — scheduler không đọc trước nên không có version. */
   expectedVersion?: number;
