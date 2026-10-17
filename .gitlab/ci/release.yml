@@ -53,8 +53,10 @@ build:api:
     DOCKER_TLS_CERTDIR: /certs
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    # Driver docker mặc định không export được cache ra registry.
-    - docker buildx create --use --driver docker-container
+    # Driver docker mặc định không export được cache ra registry. Builder
+    # docker-container không đọc TLS của dind từ env, phải đi qua context.
+    - docker context create dind
+    - docker buildx create --use --driver docker-container dind
     - >-
       docker buildx build api --target runner --push --provenance=false
       --tag "$CI_REGISTRY_IMAGE/api:sha-$CI_COMMIT_SHORT_SHA"
