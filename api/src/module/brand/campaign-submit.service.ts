@@ -17,11 +17,9 @@ import { ERole } from '../../common/enum/roles.enum';
 import { KycService } from '../kyc/kyc.service';
 import { DepositService } from '../payment/deposit.service';
 import { EscrowService } from '../payment/escrow.service';
-import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
 import { CampaignService } from './campaign.service';
 import { CampaignTransitionService } from './campaign-transition.service';
 import {
-  CAMPAIGN_CONFIG_GROUP,
   CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS,
   CAMPAIGN_STATUS_LABEL,
   EDITABLE_CAMPAIGN_STATUSES,
@@ -45,17 +43,10 @@ export class CampaignSubmitService {
   constructor(
     @InjectRepository(Campaign)
     private readonly campaignRepository: Repository<Campaign>,
-    @InjectRepository(CampaignDeliverable)
-    private readonly deliverableRepository: Repository<CampaignDeliverable>,
-    @InjectRepository(CampaignAsset)
-    private readonly assetRepository: Repository<CampaignAsset>,
-    @InjectRepository(CampaignCategory)
-    private readonly categoryRepository: Repository<CampaignCategory>,
     @InjectRepository(CampaignReviewSubmission)
     private readonly submissionRepository: Repository<CampaignReviewSubmission>,
     private readonly campaignService: CampaignService,
     private readonly transitionService: CampaignTransitionService,
-    private readonly configService: SystemConfigurationService,
     private readonly kycService: KycService,
     private readonly escrowService: EscrowService,
     private readonly depositService: DepositService,
@@ -118,23 +109,11 @@ export class CampaignSubmitService {
     await this.assertResubmitAllowed(campaign);
     await this.assertBrandVerified(brandId);
 
-    const [deliverables, assets, category, config] = await Promise.all([
-      this.deliverableRepository.find({
-        where: { campaignId: id },
-        order: { position: 'ASC' },
-      }),
-      this.assetRepository.find({
-        where: { campaignId: id },
-        order: { kind: 'ASC', position: 'ASC' },
-      }),
-      campaign.categoryId
-        ? this.categoryRepository.findOneBy({ id: campaign.categoryId })
-        : Promise.resolve(null),
-      this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP),
-    ]);
+    const input = await this.campaignService.loadValidationInput(campaign);
+    const { deliverables, assets, category, config } = input;
 
     const { errors } = await this.campaignService.validateCampaign(
-      { campaign, deliverables, assets, category, config },
+      input,
       'submit',
     );
     if (errors.length > 0) {

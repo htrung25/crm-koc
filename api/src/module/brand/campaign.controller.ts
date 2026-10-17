@@ -36,6 +36,7 @@ import { RolesGuard } from '../../security/roles.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignService } from './campaign.service';
 import type { CampaignDetail } from './campaign.service';
+import type { CampaignIssue } from './types/campaign.types';
 import { CampaignSubmitService } from './campaign-submit.service';
 import {
   CAMPAIGN_IDEMPOTENCY_HEADER,
@@ -130,9 +131,12 @@ export class CampaignController {
     summary: 'Reopen a campaign with its deliverables',
     description:
       'Returns wizardStep so the client can jump back to the step in ' +
-      'progress, and version to send along with the next write.',
+      'progress, and version to send along with the next write. warnings[] ' +
+      'lists what is still missing before submit; it never blocks saving.',
   })
-  @ApiOkResponse({ description: 'Campaign and its deliverable list' })
+  @ApiOkResponse({
+    description: 'Campaign, its deliverable list and draft warnings',
+  })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
@@ -155,7 +159,8 @@ export class CampaignController {
       'Absent field: left untouched. Field set to null: clears the previous ' +
       'value. Only wrong type, too long and invalid enum are rejected — ' +
       'missing data is normal for a draft. cashBudget is computed by the ' +
-      'server and is rejected if sent.',
+      'server and is rejected if sent. The response adds warnings[]: what ' +
+      'is still missing before submit, always with HTTP 200.',
   })
   @ApiQuery({
     name: 'expectedVersion',
@@ -177,7 +182,7 @@ export class CampaignController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query('expectedVersion') expectedVersion: string,
     @Body() dto: UpdateCampaignDto,
-  ): Promise<Campaign> {
+  ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     return this.campaignService.updateDraft(
       request.user.id,
       id,

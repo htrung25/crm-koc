@@ -30,10 +30,12 @@ import {
   CAMPAIGN_CODE_LENGTH,
   CAMPAIGN_CODE_MAX_ATTEMPTS,
   CAMPAIGN_CODE_PREFIX,
+  CAMPAIGN_CONFIG_GROUP,
   CAMPAIGN_CONFIG_KEY,
   CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
   CAMPAIGN_LIST_FIELDS,
   CAMPAIGN_STATUS_LABEL,
+  CAMPAIGN_WIZARD_STEPS,
   EDITABLE_CAMPAIGN_STATUSES,
   MAX_PRODUCT_IMAGES_FALLBACK,
   MAX_UNFINISHED_CAMPAIGNS_PER_BRAND,
@@ -43,6 +45,9 @@ import {
 } from './constants/campaign.constants';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
+import { CampaignAsset } from './entities/campaign-asset.entity';
+import { CampaignCategory } from './entities/campaign-category.entity';
+import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
 import type { DeliverableItemDto } from './dto/sync-deliverables.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { isUUID } from 'class-validator';
@@ -78,6 +83,11 @@ export class CampaignService {
     private readonly deliverableRepository: Repository<CampaignDeliverable>,
     @Inject(REDIS_CLIENT)
     private readonly redis: RedisClientType,
+    @InjectRepository(CampaignAsset)
+    private readonly assetRepository: Repository<CampaignAsset>,
+    @InjectRepository(CampaignCategory)
+    private readonly categoryRepository: Repository<CampaignCategory>,
+    private readonly configService: SystemConfigurationService,
   ) {}
 
   async findAll(
@@ -109,7 +119,7 @@ export class CampaignService {
     return paginate(qb, filters);
   }
 
-  /** Mở lại bản nháp: campaign + deliverables theo đúng thứ tự position. */
+  /** Mở lại bản nháp: campaign + deliverables + còn thiếu gì để gửi duyệt. */
   async findDetail(brandId: string, id: string): Promise<CampaignDetail> {
     const campaign = await this.campaignRepository.findOne({
       where: { id, brandId },
@@ -118,13 +128,29 @@ export class CampaignService {
       throw new NotFoundException('campaign does not exist');
     }
 
-    return {
-      campaign,
-      deliverables: await this.deliverableRepository.find({
-        where: { campaignId: id },
+    const input = await this.loadValidationInput(campaign);
+    const { warnings } = await this.validateCampaign(input, 'draft');
+    return { campaign, deliverables: input.deliverables, warnings };
+  }
+
+  async loadValidationInput(
+    campaign: Campaign,
+  ): Promise<CampaignValidationInput> {
+    const [deliverables, assets, category, config] = await Promise.all([
+      this.deliverableRepository.find({
+        where: { campaignId: campaign.id },
         order: { position: 'ASC' },
       }),
-    };
+      this.assetRepository.find({
+        where: { campaignId: campaign.id },
+        order: { kind: 'ASC', position: 'ASC' },
+      }),
+      campaign.categoryId
+        ? this.categoryRepository.findOneBy({ id: campaign.categoryId })
+        : Promise.resolve(null),
+      this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP),
+    ]);
+    return { campaign, deliverables, assets, category, config };
   }
 
   async updateDraft(
@@ -132,7 +158,7 @@ export class CampaignService {
     id: string,
     expectedVersion: number,
     dto: UpdateCampaignDto,
-  ): Promise<Campaign> {
+  ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     // Đọc trước rồi mới ghi là an toàn ở đây vì câu UPDATE vẫn mang
     // `version = :expectedVersion`: có ai chen vào giữa thì affected = 0.
     const current = await this.campaignRepository.findOne({
@@ -168,7 +194,13 @@ export class CampaignService {
       throw this.versionConflict(current);
     }
 
-    return this.campaignRepository.findOneByOrFail({ id });
+    // Lưu luôn thành công; warnings chỉ báo còn thiếu gì để gửi duyệt.
+    const saved = await this.campaignRepository.findOneByOrFail({ id });
+    const { warnings } = await this.validateCampaign(
+      await this.loadValidationInput(saved),
+      'draft',
+    );
+    return { ...saved, warnings };
   }
 
   @Transactional()
@@ -328,7 +360,12 @@ export class CampaignService {
       this.moneyIssues(input),
       this.categoryIssues(input),
     ]);
-    const issues = groups.flat();
+    // Thiếu ánh xạ thì null, không ném: không được làm hỏng response lỗi.
+    const issues = groups.flat().map((issue) => ({
+      ...issue,
+      wizardStep:
+        CAMPAIGN_WIZARD_STEPS[issue.fieldPath.split(/[.[]/)[0]] ?? null,
+    }));
 
     return mode !== 'draft'
       ? { errors: issues, warnings: [] }
