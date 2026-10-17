@@ -34,10 +34,6 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node scripts/docker-entrypoint.js /usr/local/bin/docker-entrypoint.js
 
-# main.ts tự tạo uploads/images lúc bootstrap; tạo sẵn để user `node` ghi được
-# ngay cả khi thư mục được mount volume.
-RUN mkdir -p /app/uploads/images && chown -R node:node /app/uploads
-
 USER node
 EXPOSE 3000
 
