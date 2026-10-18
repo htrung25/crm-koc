@@ -1,0 +1,21 @@
+# Chung VPS với staging (16 GB): chặn trần để một stack không ăn hết RAM của
+# stack kia. maxmemory của Redis để dưới limit, đầy thì Redis trả lỗi ghi thay
+# vì bị OOM-kill. Không chặn CPU: thứ cần chặn là staging, chặn prod chỉ làm nó
+# bị throttle khi máy còn CPU trống.
+services:
+  postgres:
+    command:
+      ['postgres', '-c', 'shared_buffers=768MB', '-c', 'effective_cache_size=2GB']
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+
+  redis:
+    command:
+      ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction',
+       '--maxmemory', '400mb']
+    deploy:
+      resources:
+        limits:
+          memory: 512M

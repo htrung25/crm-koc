@@ -23,9 +23,10 @@ chmod 600 "$env_dir/.env"
 docker network inspect "${stack}_internal" > /dev/null 2>&1 \
   || docker network create "${stack}_internal"
 
-APP_ENV_FILE="$env_dir/.env" STACK="$stack" docker compose \
+STACK="$stack" docker compose \
   --env-file "$env_dir/.env" \
   -f "$api_dir/services/compose.db.yml" \
+  -f "$api_dir/services/compose.db.$stack.yml" \
   -p "crm-koc-${stack}-db" up -d
 
 kafka_compose() {
@@ -45,9 +46,13 @@ api_compose() {
     -f "$api_dir/compose.api.base.yml" \
     -f "$api_dir/compose.api.$stack.yml" "$@"
 }
+# Script này được đọc từ stdin (`ssh bash -s`). `compose exec` vẫn gắn stdin dù
+# có -T, thiếu </dev/null là nó nuốt phần script còn lại: bash gặp EOF, thoát 0
+# mà chưa ghi .last-good-image.
 ready() {
   api_compose exec -T "$1" node -e \
-    "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+    "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+    < /dev/null
 }
 
 # .last-good-image giữ nguyên image ref (đã có digest). File .last-good cũ chỉ

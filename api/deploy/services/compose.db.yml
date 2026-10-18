@@ -1,7 +1,8 @@
 # Database & Cache stack (Postgres + Redis).
 # Sử dụng cho từng môi trường:
-#   docker compose --env-file /srv/crm-koc/staging/.env -f compose.db.yml -p crm-koc-staging-db up -d
-#   docker compose --env-file /srv/crm-koc/prod/.env -f compose.db.yml -p crm-koc-prod-db up -d
+#   docker compose --env-file /srv/crm-koc/staging/.env -f compose.db.yml -f compose.db.staging.yml -p crm-koc-staging-db up -d
+#   docker compose --env-file /srv/crm-koc/prod/.env -f compose.db.yml -f compose.db.prod.yml -p crm-koc-prod-db up -d
+# Thiếu file theo stack thì container mất giới hạn RAM và tuning.
 
 x-logging: &default-logging
   driver: json-file
@@ -13,8 +14,17 @@ services:
   postgres:
     image: postgres:18-bookworm
     restart: unless-stopped
-    env_file:
-      - ${APP_ENV_FILE:?APP_ENV_FILE chưa được set}
+    # Docker mặc định /dev/shm 64MB, query song song dễ lỗi "could not resize
+    # shared memory segment".
+    shm_size: 256mb
+    # Chỉ nhận đúng 3 biến, không env_file cả .env của app: đổi biến app bất kỳ
+    # sẽ làm compose tạo lại Postgres, và secret của app lộ qua docker inspect.
+    # Image chỉ đọc chúng lúc khởi tạo volume lần đầu; đổi mật khẩu sau đó phải
+    # ALTER USER trước.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER chưa được set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD chưa được set}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB chưa được set}
     volumes:
       # PostgreSQL 18+ uses /var/lib/postgresql/<major>/docker as PGDATA.
       - postgres-data:/var/lib/postgresql
