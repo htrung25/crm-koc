@@ -11,6 +11,8 @@ import { Transactional, runOnTransactionCommit } from 'typeorm-transactional';
 import { ERole } from '../../common/enum/roles.enum';
 import { ESortOrder } from '../../common/enum/sort-fields.enum';
 import { assertEnum } from '../../common/util/enum-assert.util';
+import { extractClientIp } from '../../common/util/ip.util';
+import { requestContext } from '../../common/util/request-context.util';
 import {
   escapeLike,
   PaginatedResult,
@@ -47,6 +49,7 @@ export class AuditLogService {
   }
 
   async write(data: WriteAuditLogDto): Promise<void> {
+    data = this.withRequest(data);
     let saved: AuditLog;
     try {
       saved = await this.auditLog.save(
@@ -83,8 +86,26 @@ export class AuditLogService {
   // Kafka chỉ fan-out sau commit, không phát quyết định đã bị rollback.
   @Transactional()
   async writeRequired(data: WriteAuditLogDto): Promise<void> {
-    const saved = await this.auditLog.save(this.auditLog.create(data));
+    const saved = await this.auditLog.save(
+      this.auditLog.create(this.withRequest(data)),
+    );
     runOnTransactionCommit(() => this.publish(saved));
+  }
+
+  // Nơi gọi không truyền thì lấy từ request đang chạy; job ở worker không có request nên vẫn null.
+  // accountId chỉ điền khi undefined: null chủ động (email lạ khi login hỏng) phải giữ nguyên.
+  private withRequest(data: WriteAuditLogDto): WriteAuditLogDto {
+    const request = requestContext.getStore();
+    if (!request) return data;
+    // passport khai báo Express.User là {}; JwtStrategy gắn account có id vào đó.
+    const actor: { id?: string } | undefined = request.user;
+    return {
+      ...data,
+      accountId:
+        data.accountId === undefined ? (actor?.id ?? null) : data.accountId,
+      ipAddress: data.ipAddress ?? extractClientIp(request),
+      userAgent: data.userAgent ?? request.headers['user-agent'],
+    };
   }
 
   /** Bọc try/catch: publish chạy ngoài khối lưu, ném ở đây là hỏng nghiệp vụ. */

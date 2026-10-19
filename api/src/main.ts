@@ -5,6 +5,7 @@ import { AppModule } from './app.module';
 import { setupSwagger } from './infra/swagger/swagger';
 import { JsonLogger } from './common/logger/json.logger';
 import { DEVICE_ID_HEADER } from './common/util/device-binding.util';
+import { requestContextMiddleware } from './common/util/request-context.util';
 import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -39,6 +40,7 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', DEVICE_ID_HEADER],
   });
 
+  app.use(requestContextMiddleware);
   app.use(cookieParser());
 
   app.useGlobalPipes(
