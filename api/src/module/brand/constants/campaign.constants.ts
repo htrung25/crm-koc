@@ -25,7 +25,7 @@ export const CAMPAIGN_LIST_FIELDS = [
   'updatedAt',
 ] as const;
 
-// T07 §5: đoạn đầu của fieldPath → bước wizard (deliverables[2].x → deliverables).
+// đoạn đầu của fieldPath → bước wizard (deliverables[2].x → deliverables).
 export const CAMPAIGN_WIZARD_STEPS: Readonly<Record<string, number>> = {
   title: 1,
   objective: 1,

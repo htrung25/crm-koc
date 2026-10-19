@@ -42,6 +42,10 @@ import {
   CAMPAIGN_IDEMPOTENCY_HEADER,
   MAX_IDEMPOTENCY_KEY_LENGTH,
 } from './constants/campaign.constants';
+import {
+  CampaignCancelledResponseDto,
+  CancelCampaignDto,
+} from './dto/cancel-campaign.dto';
 import { CampaignCreatedResponseDto } from './dto/campaign-response.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { CampaignListItemDto } from './dto/campaign-list-item.dto';
@@ -260,6 +264,41 @@ export class CampaignController {
       revisionNumber,
       submissionId,
       submittedAt: campaign.submittedAt,
+    };
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({
+    summary: 'Cancel a campaign',
+    description:
+      'Moves the campaign to CANCELLED. Escrow not reserved by a ' +
+      'collaboration goes back to the brand wallet now; reserved amounts ' +
+      'return when each open collaboration is cancelled, or go to the ' +
+      'creator when it completes.',
+  })
+  @ApiOkResponse({ type: CampaignCancelledResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Missing, invalid or expired token',
+  })
+  @ApiNotFoundResponse({ description: 'Campaign does not exist' })
+  @ApiConflictResponse({ description: 'Version has changed' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Campaign is already cancelled',
+  })
+  async cancel(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelCampaignDto,
+  ): Promise<CampaignCancelledResponseDto> {
+    const campaign = await this.submitService.cancel(
+      request.user.id,
+      id,
+      dto.expectedVersion,
+    );
+    return {
+      id: campaign.id,
+      status: campaign.status,
+      version: campaign.version,
     };
   }
 

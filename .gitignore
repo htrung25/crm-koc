@@ -5,3 +5,5 @@
 docs
 .vscode
 k6
+.vercel
+.env*

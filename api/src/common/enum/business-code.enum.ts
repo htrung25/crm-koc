@@ -48,6 +48,8 @@ export enum EBusinessCode {
   CAMPAIGN_INSUFFICIENT_BALANCE = 7013,
   /** Pricing NEGOTIABLE không còn được hỗ trợ; chỉ nhận giá cố định. */
   CAMPAIGN_PRICING_UNSUPPORTED = 7014,
+  /** Đã qua application_deadline: campaign không nhận thêm hợp tác. */
+  CAMPAIGN_DEADLINE_PASSED = 7015,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

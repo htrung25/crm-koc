@@ -64,6 +64,28 @@ export class CampaignSubmitService {
     }
   }
 
+  async cancel(
+    brandId: string,
+    id: string,
+    expectedVersion: number,
+  ): Promise<Campaign> {
+    const campaign = await this.campaignRepository.findOne({
+      where: { id, brandId },
+      select: { id: true, status: true },
+    });
+    if (!campaign) {
+      throw new NotFoundException('campaign does not exist');
+    }
+    return this.transitionService.apply({
+      campaignId: id,
+      brandId,
+      expectedVersion,
+      expectedStatus: campaign.status,
+      next: ECampaignStatus.CANCELLED,
+      actor: { type: ECampaignActorType.BRAND, id: brandId },
+    });
+  }
+
   // Ví thiếu tiền: kèm lệnh nạp đúng số còn thiếu để brand quét QR rồi gửi lại.
   private async withTopUp(error: unknown, brandId: string): Promise<unknown> {
     if (!(error instanceof UnprocessableEntityException)) return error;

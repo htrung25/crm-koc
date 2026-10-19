@@ -13,7 +13,6 @@ export interface SessionEventInput {
   metadata?: Record<string, unknown> | null;
 }
 
-/** Giới hạn độ dài để một User-Agent bất thường không làm phình bảng log. */
 const MAX_USER_AGENT_LENGTH = 512;
 
 @Injectable()

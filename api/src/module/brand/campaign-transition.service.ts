@@ -19,6 +19,7 @@ import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITIONS,
 } from './constants/campaign.constants';
+import { EscrowService } from '../payment/escrow.service';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignStatusHistory } from './entities/campaign-status-history.entity';
 import type { CampaignTransitionInput } from './types/campaign.types';
@@ -30,6 +31,7 @@ export class CampaignTransitionService {
     private readonly campaignRepository: Repository<Campaign>,
     @InjectRepository(CampaignStatusHistory)
     private readonly historyRepository: Repository<CampaignStatusHistory>,
+    private readonly escrowService: EscrowService,
   ) {}
 
   @Transactional()
@@ -47,6 +49,10 @@ export class CampaignTransitionService {
     });
 
     await this.appendHistory(input, campaign);
+    // Mọi đường kết thúc campaign đều qua đây
+    if (input.next === ECampaignStatus.CANCELLED) {
+      await this.escrowService.close(campaign.id);
+    }
     return campaign;
   }
 

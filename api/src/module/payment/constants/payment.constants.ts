@@ -68,3 +68,6 @@ export const DEPOSIT_CODE_PATTERN = /NAP[23456789A-HJ-NP-Z]{10}/;
 export const SEPAY_QR_BASE_URL = 'https://vietqr.app/img';
 export const SEPAY_AUTH_SCHEME = 'Apikey';
 export const SEPAY_TRANSFER_IN = 'in';
+
+// Số escrow hết hạn đóng mỗi lượt job; còn dư thì lượt 15 phút sau làm tiếp.
+export const EXPIRED_ESCROW_BATCH = 200;
