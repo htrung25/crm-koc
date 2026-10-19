@@ -2,17 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { BACKEND_ROUTES } from '@/constants/routes';
 import { errorResponse, requireSession } from '@/lib/api/route-session';
-
-function apiBaseUrl(): string {
-  const url = process.env.API_URL;
-  if (!url) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('Thiếu biến môi trường API_URL');
-    }
-    return 'http://localhost:3000';
-  }
-  return url;
-}
+import { apiBaseUrl, clientContextHeaders } from '@/lib/api/server-client';
 
 export async function POST(request: Request) {
   const session = await requireSession();
@@ -32,15 +22,10 @@ export async function POST(request: Request) {
     const backendFormData = new FormData();
     backendFormData.append('file', file, (file as File).name || 'avatar.png');
 
-    const headers: Record<string, string> = {
+    const headers = {
+      ...clientContextHeaders(session.clientContext),
       Authorization: `Bearer ${session.token}`,
     };
-    if (session.clientContext?.forwardedFor) {
-      headers['x-forwarded-for'] = session.clientContext.forwardedFor;
-    }
-    if (session.clientContext?.deviceId) {
-      headers['x-device-id'] = session.clientContext.deviceId;
-    }
 
     const response = await fetch(
       `${apiBaseUrl()}${BACKEND_ROUTES.admin.profileAvatar}`,
@@ -78,12 +63,10 @@ export async function GET(request: Request) {
       return new NextResponse('Key không hợp lệ', { status: 400 });
     }
 
-    const headers: Record<string, string> = {
+    const headers = {
+      ...clientContextHeaders(session.clientContext),
       Authorization: `Bearer ${session.token}`,
     };
-    if (session.clientContext?.forwardedFor) {
-      headers['x-forwarded-for'] = session.clientContext.forwardedFor;
-    }
 
     const backendUrl = `${apiBaseUrl()}${BACKEND_ROUTES.admin.profileAvatarStream}?key=${encodeURIComponent(key)}`;
     const response = await fetch(backendUrl, {

@@ -1,6 +1,6 @@
 import { clientIpOf, type ClientContext } from './client-context';
 
-function apiBaseUrl(): string {
+export function apiBaseUrl(): string {
   const url = process.env.API_URL;
   if (!url) {
     if (process.env.NODE_ENV === 'production') {
@@ -63,33 +63,41 @@ type RequestOptions = {
   clientContext?: ClientContext;
 };
 
-function buildHeaders({
-  body,
-  token,
-  clientContext,
-}: RequestOptions): HeadersInit {
+/** Header mang nguồn gốc request (thiết bị, IP, UA). Route tự fetch (multipart, stream) cũng phải dùng hàm này. */
+export function clientContextHeaders(
+  clientContext?: ClientContext | null
+): Record<string, string> {
   const headers: Record<string, string> = {};
+  if (!clientContext) return headers;
 
-  if (body) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  if (clientContext?.deviceId) {
+  if (clientContext.deviceId) {
     headers['x-device-id'] = clientContext.deviceId;
   }
 
   // nginx trước API ghi đè x-real-ip và nối IP của Vercel vào x-forwarded-for,
   // nên IP trình duyệt đi riêng qua x-client-ip; API chỉ tin khi secret khớp.
-  const ip = clientContext ? clientIpOf(clientContext) : null;
+  const ip = clientIpOf(clientContext);
   const proxySecret = process.env.INTERNAL_PROXY_SECRET;
   if (ip && proxySecret) {
     headers['x-client-ip'] = ip;
     headers['x-proxy-secret'] = proxySecret;
   }
 
-  if (clientContext?.userAgent) {
+  if (clientContext.userAgent) {
     headers['user-agent'] = clientContext.userAgent;
   }
 
+  return headers;
+}
+
+function buildHeaders({
+  body,
+  token,
+  clientContext,
+}: RequestOptions): HeadersInit {
+  const headers = clientContextHeaders(clientContext);
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
 
