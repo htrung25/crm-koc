@@ -1,12 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, Min } from 'class-validator';
-
-export class SubmitCampaignDto {
-  @ApiProperty({ minimum: 1, description: 'Version the client holds' })
-  @IsInt()
-  @Min(1)
-  expectedVersion!: number;
-}
 
 export class CampaignSubmittedResponseDto {
   @ApiProperty({

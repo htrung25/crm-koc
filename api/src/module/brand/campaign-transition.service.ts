@@ -13,6 +13,7 @@ import { EBusinessCode } from '../../common/enum/business-code.enum';
 import {
   ECampaignActorType,
   ECampaignStatus,
+  EReviewSubmissionStatus,
 } from '../../common/enum/campaign.enum';
 import {
   ALL_CAMPAIGN_STATUSES,
@@ -22,6 +23,7 @@ import {
 import { EscrowService } from '../payment/escrow.service';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignStatusHistory } from './entities/campaign-status-history.entity';
+import { CampaignReviewSubmission } from './entities/campaign-review-submission.entity';
 import type { CampaignTransitionInput } from './types/campaign.types';
 
 @Injectable()
@@ -31,6 +33,8 @@ export class CampaignTransitionService {
     private readonly campaignRepository: Repository<Campaign>,
     @InjectRepository(CampaignStatusHistory)
     private readonly historyRepository: Repository<CampaignStatusHistory>,
+    @InjectRepository(CampaignReviewSubmission)
+    private readonly submissionRepository: Repository<CampaignReviewSubmission>,
     private readonly escrowService: EscrowService,
   ) {}
 
@@ -52,6 +56,15 @@ export class CampaignTransitionService {
     // Mọi đường kết thúc campaign đều qua đây
     if (input.next === ECampaignStatus.CANCELLED) {
       await this.escrowService.close(campaign.id);
+    }
+    if (
+      input.expectedStatus === ECampaignStatus.PENDING_APPROVAL &&
+      input.actor.type !== ECampaignActorType.ADMIN
+    ) {
+      await this.submissionRepository.update(
+        { campaignId: campaign.id, status: EReviewSubmissionStatus.OPEN },
+        { status: EReviewSubmissionStatus.INVALIDATED },
+      );
     }
     return campaign;
   }

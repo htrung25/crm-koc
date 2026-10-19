@@ -43,17 +43,14 @@ import {
   MAX_IDEMPOTENCY_KEY_LENGTH,
 } from './constants/campaign.constants';
 import {
-  CampaignCancelledResponseDto,
-  CancelCampaignDto,
-} from './dto/cancel-campaign.dto';
+  CampaignTransitionResponseDto,
+  CampaignVersionDto,
+} from './dto/campaign-version.dto';
 import { CampaignCreatedResponseDto } from './dto/campaign-response.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { CampaignListItemDto } from './dto/campaign-list-item.dto';
 import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
-import {
-  CampaignSubmittedResponseDto,
-  SubmitCampaignDto,
-} from './dto/submit-campaign.dto';
+import { CampaignSubmittedResponseDto } from './dto/submit-campaign.dto';
 import { SyncDeliverablesDto } from './dto/sync-deliverables.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { Campaign } from './entities/campaign.entity';
@@ -252,7 +249,7 @@ export class CampaignController {
   async submit(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: SubmitCampaignDto,
+    @Body() dto: CampaignVersionDto,
   ): Promise<CampaignSubmittedResponseDto> {
     const { campaign, revisionNumber, submissionId } =
       await this.submitService.submit(request.user.id, id, dto.expectedVersion);
@@ -276,7 +273,7 @@ export class CampaignController {
       'return when each open collaboration is cancelled, or go to the ' +
       'creator when it completes.',
   })
-  @ApiOkResponse({ type: CampaignCancelledResponseDto })
+  @ApiOkResponse({ type: CampaignTransitionResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
@@ -288,9 +285,42 @@ export class CampaignController {
   async cancel(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CancelCampaignDto,
-  ): Promise<CampaignCancelledResponseDto> {
+    @Body() dto: CampaignVersionDto,
+  ): Promise<CampaignTransitionResponseDto> {
     const campaign = await this.submitService.cancel(
+      request.user.id,
+      id,
+      dto.expectedVersion,
+    );
+    return {
+      id: campaign.id,
+      status: campaign.status,
+      version: campaign.version,
+    };
+  }
+
+  @Post(':id/withdraw')
+  @ApiOperation({
+    summary: 'Withdraw a campaign from admin review',
+    description:
+      'Moves PENDING_APPROVAL back to DRAFT so the brand can edit again. ' +
+      'The open review submission is invalidated; submitting again opens ' +
+      'a new revision.',
+  })
+  @ApiOkResponse({ type: CampaignTransitionResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Missing, invalid or expired token',
+  })
+  @ApiNotFoundResponse({ description: 'Campaign does not exist' })
+  @ApiConflictResponse({
+    description: 'Version has changed, or admin already decided',
+  })
+  async withdraw(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CampaignVersionDto,
+  ): Promise<CampaignTransitionResponseDto> {
+    const campaign = await this.submitService.withdraw(
       request.user.id,
       id,
       dto.expectedVersion,
