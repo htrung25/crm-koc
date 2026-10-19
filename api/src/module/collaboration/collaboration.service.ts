@@ -71,6 +71,7 @@ export class CollaborationService {
     private readonly escrowService: EscrowService,
   ) {}
 
+  @Transactional()
   async create(
     brandId: string,
     dto: CreateCollaborationDto,
@@ -81,7 +82,6 @@ export class CollaborationService {
       throw new NotFoundException('brand profile not found');
     }
 
-    // 2. Creator cũng vậy.
     const creator = await this.creatorProfileService.findByAccountId(
       dto.creatorId,
     );
@@ -95,8 +95,7 @@ export class CollaborationService {
       );
     }
 
-    // 4. Ban chỉ đổi accounts.status, dòng creator_profiles vẫn còn. Không
-    // kiểm ở đây thì brand vẫn hợp tác được với người vừa bị khoá tài khoản.
+    // Đổi accounts.status, dòng creator_profiles vẫn còn.
     const creatorAccount = await this.authRepository.findOne({
       where: { id: dto.creatorId },
       select: { id: true, status: true },
@@ -108,8 +107,7 @@ export class CollaborationService {
       throw new BadRequestException('creator account is not active');
     }
 
-    // 4b. Campaign phải thuộc chính brand đang gọi, đã được duyệt, và giá phải
-    // khớp cam kết của nó. Một truy vấn cho cả ba việc.
+    // Campaign phải thuộc chính brand đang gọi, đã được duyệt, và giá phải khớp cam kết của nó
     const campaign = await this.campaignRepository.findOne({
       where: { id: dto.campaignId, brandId },
     });
@@ -117,6 +115,16 @@ export class CollaborationService {
       throw new NotFoundException('campaign does not exist');
     }
     this.assertCampaignApproved(campaign);
+    // Quá hạn thì job sẽ đóng ký quỹ; nhận thêm lúc này là giữ chỗ trên tiền sắp hoàn.
+    if (
+      campaign.applicationDeadline &&
+      campaign.applicationDeadline.getTime() <= Date.now()
+    ) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_DEADLINE_PASSED,
+        message: 'campaign application deadline has passed',
+      });
+    }
     this.assertPriceMatchesCampaign(campaign, dto.agreedPrice);
     const warnings = await this.creatorCriteriaWarnings(
       campaign,
@@ -139,7 +147,7 @@ export class CollaborationService {
       );
     }
 
-    // 6 + 7. numeric nhận number, đọc ra lại là chuỗi (D9) nên ép về String.
+    // Numeric nhận number, đọc ra lại là chuỗi (D9) nên ép về String.
     const collaboration = this.collaborationRepository.create({
       brandId,
       creatorId: dto.creatorId,
@@ -148,7 +156,11 @@ export class CollaborationService {
       agreedPrice: String(dto.agreedPrice),
     });
 
-    // 8. Entity trùng khít CollaborationDto nên trả thẳng, không map lại.
+    await this.escrowService.reserve(
+      dto.campaignId,
+      collaboration.agreedPrice!,
+    );
+
     try {
       const saved = await this.collaborationRepository.save(collaboration);
       return { ...saved, warnings };
@@ -378,7 +390,7 @@ export class CollaborationService {
     if (next === ECollaborationStatus.COMPLETED) {
       await this.escrowService.payout(collab);
     } else if (next === ECollaborationStatus.CANCELLED) {
-      await this.escrowService.refund(collab);
+      await this.escrowService.unreserve(collab);
     }
 
     return this.collaborationRepository.findOneByOrFail({ id });

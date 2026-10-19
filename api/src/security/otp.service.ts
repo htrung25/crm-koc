@@ -89,11 +89,6 @@ export class OtpService {
     return EOtpResult.EXPIRED;
   }
 
-  /**
-   * Resend OTP for an existing login session.
-   * Rules: 60s cooldown between resends, max 5 resends.
-   * Exceeding max resends triggers a 15-minute lockout.
-   */
   async resend(
     accountId: string,
   ): Promise<{ otp: string } | EOtpResult.LOCKED | EOtpResult.COOLDOWN> {
@@ -155,10 +150,6 @@ export class OtpService {
     ]);
   }
 
-  /**
-   * Đọc mã đang chờ để gửi mail. KHÔNG xoá: verify() còn cần key này.
-   * null nghĩa là TTL đã hết — không còn gì đáng gửi.
-   */
   async peek(accountId: string): Promise<string | null> {
     const raw = await this.redis.get(`${OTP_PENDING_PREFIX}${accountId}`);
     if (!raw) return null;

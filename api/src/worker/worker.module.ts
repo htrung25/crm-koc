@@ -26,10 +26,17 @@ import { StorageGcService } from '../infra/storage/storage-gc.service';
 import { StorageProcessor } from '../infra/storage/processors/storage.processor';
 import { QueueModule } from '../infra/queue/queue.module';
 import {
+  QUEUE_CAMPAIGN,
   QUEUE_EMAIL,
   QUEUE_KYC,
   QUEUE_STORAGE,
 } from '../infra/queue/queue-names';
+import { Escrow } from '../module/payment/entities/escrow.entity';
+import { Wallet } from '../module/payment/entities/wallet.entity';
+import { WalletTransaction } from '../module/payment/entities/wallet-transaction.entity';
+import { EscrowService } from '../module/payment/escrow.service';
+import { WalletService } from '../module/payment/wallet.service';
+import { EscrowExpiryProcessor } from '../module/payment/processors/escrow-expiry.processor';
 import { OtpService } from '../security/otp.service';
 import { KafkaModule } from '../infra/kafka/kafka.module';
 @Module({
@@ -45,6 +52,9 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
       KycDocument,
       StorageObject,
       AuthEntity,
+      Escrow,
+      Wallet,
+      WalletTransaction,
     ]),
   ],
   controllers: [WorkerHealthController],
@@ -60,12 +70,16 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
     StorageService,
     StorageLedgerService,
     StorageGcService,
+    WalletService,
+    EscrowService,
+    EscrowExpiryProcessor,
     {
       provide: BULL_HEALTH_QUEUES,
       inject: [
         getQueueToken(QUEUE_EMAIL),
         getQueueToken(QUEUE_STORAGE),
         getQueueToken(QUEUE_KYC),
+        getQueueToken(QUEUE_CAMPAIGN),
       ],
       useFactory: (...queues: Queue[]) => queues,
     },

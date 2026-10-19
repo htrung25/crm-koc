@@ -18,6 +18,12 @@ export class Escrow {
   @Column({ type: 'numeric', precision: 15, scale: 2 })
   heldAmount: string;
 
+  @Column({ type: 'numeric', precision: 15, scale: 2, default: '0' })
+  reservedAmount: string;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  closedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

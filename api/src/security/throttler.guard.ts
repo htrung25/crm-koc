@@ -3,8 +3,6 @@ import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { ThrottlerGuard } from '@nestjs/throttler';
-// import type: isolatedModules + emitDecoratorMetadata cấm dùng type thường
-// trong chữ ký constructor đã decorate
 import type {
   ThrottlerModuleOptions,
   ThrottlerStorage,
@@ -22,7 +20,6 @@ interface ThrottledRequest {
   route?: { path?: string };
 }
 
-/** Chặn key phình to nếu client gửi chuỗi email dài bất thường. */
 const MAX_EMAIL_KEY_LENGTH = 254;
 
 @Injectable()
@@ -47,13 +44,6 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     );
   }
 
-  /**
-   * Ghép route vào khoá để mỗi endpoint có bộ đếm riêng, và ghép thêm IP khi
-   * route khai @ThrottleKey(ACCOUNT_AND_IP).
-   *
-   * Phần ACCOUNT_AND_IP phải làm ở đây chứ không phải getTracker, vì
-   * getTracker chỉ nhận req còn metadata thì cần ExecutionContext.
-   */
   protected generateKey(
     context: ExecutionContext,
     suffix: string,
@@ -103,18 +93,11 @@ export class AppThrottlerGuard extends ThrottlerGuard {
       const payload = this.jwtService.verify<{ sub?: string }>(auth.slice(7));
       return payload.sub ?? null;
     } catch {
-      // Token hỏng/hết hạn: coi như chưa đăng nhập, đếm theo IP. Nếu cấp
-      // bucket riêng cho token rác thì kẻ tấn công chỉ cần đổi token mỗi
-      // request là thoát hết giới hạn.
+      // Token hỏng/hết hạn: coi như chưa đăng nhập, đếm theo IP
       return null;
     }
   }
 
-  /**
-   * Email trong body, chuẩn hoá giống lúc lưu DB để 'A@X.com' và 'a@x.com'
-   * dùng chung một bộ đếm. Thiếu email thì trả null để caller rơi về IP —
-   * bỏ trống email không được biến thành cách thoát giới hạn.
-   */
   private resolveEmail(request: ThrottledRequest): string | null {
     const raw = request.body?.email;
     if (typeof raw !== 'string') {

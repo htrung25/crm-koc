@@ -53,7 +53,8 @@ export const TRANSITION_ACTORS: Record<
     [ECollaborationStatus.COMPLETED]: [ERole.BRAND],
     // Brand từ chối bài, trả về cho creator làm lại.
     [ECollaborationStatus.ACTIVE]: [ERole.BRAND],
-    [ECollaborationStatus.CANCELLED]: BOTH_PARTIES,
+    // Brand đã nhận bài thì không được huỷ để lấy lại suất; chỉ sửa hoặc tranh chấp.
+    [ECollaborationStatus.CANCELLED]: [ERole.CREATOR],
     [ECollaborationStatus.DISPUTED]: BOTH_PARTIES,
   },
   [ECollaborationStatus.COMPLETED]: {

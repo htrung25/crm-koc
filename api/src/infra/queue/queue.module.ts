@@ -2,7 +2,12 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EmailQueueService } from '../email/email-queue.service';
-import { QUEUE_EMAIL, QUEUE_KYC, QUEUE_STORAGE } from './queue-names';
+import {
+  QUEUE_CAMPAIGN,
+  QUEUE_EMAIL,
+  QUEUE_KYC,
+  QUEUE_STORAGE,
+} from './queue-names';
 import { StorageQueueService } from '../storage/storage-queue.service';
 
 /**
@@ -31,6 +36,7 @@ import { StorageQueueService } from '../storage/storage-queue.service';
       { name: QUEUE_EMAIL },
       { name: QUEUE_STORAGE },
       { name: QUEUE_KYC },
+      { name: QUEUE_CAMPAIGN },
     ),
   ],
   providers: [EmailQueueService, StorageQueueService],
