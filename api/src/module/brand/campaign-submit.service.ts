@@ -289,7 +289,10 @@ export class CampaignSubmitService {
 
     return {
       campaign: content,
-      deliverables: deliverables.map(({ campaignId, ...rest }) => rest),
+      deliverables: deliverables.map(({ id, campaignId, ...rest }) => ({
+        ...rest,
+        deliverableId: id,
+      })),
       assets: assets.map((asset) => ({
         kind: asset.kind,
         position: asset.position,
