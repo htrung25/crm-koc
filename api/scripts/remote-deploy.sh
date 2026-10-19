@@ -77,4 +77,8 @@ until ready api && ready api-worker; do
 done
 printf '%s\n' "$api_image" > "$api_dir/.last-good-image"
 
+keep_ids=$({ cat "$root"/api-*/.last-good-image 2>/dev/null; printf '%s\n' "$previous"; } \
+  | grep . | xargs docker image inspect --format '{{.Id}}' 2>/dev/null || true)
+docker images --no-trunc --format '{{.ID}}' "${api_tag_ref%:*}" | sort -u \
+  | grep -vxF "${keep_ids:-none}" | xargs -r docker rmi -f > /dev/null 2>&1 || true
 docker image prune -f > /dev/null
