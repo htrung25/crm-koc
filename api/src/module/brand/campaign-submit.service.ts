@@ -86,6 +86,22 @@ export class CampaignSubmitService {
     });
   }
 
+  // Rút khỏi hàng chờ duyệt. Lượt nộp đang open bị vô hiệu trong transition.
+  async withdraw(
+    brandId: string,
+    id: string,
+    expectedVersion: number,
+  ): Promise<Campaign> {
+    return this.transitionService.apply({
+      campaignId: id,
+      brandId,
+      expectedVersion,
+      expectedStatus: ECampaignStatus.PENDING_APPROVAL,
+      next: ECampaignStatus.DRAFT,
+      actor: { type: ECampaignActorType.BRAND, id: brandId },
+    });
+  }
+
   // Ví thiếu tiền: kèm lệnh nạp đúng số còn thiếu để brand quét QR rồi gửi lại.
   private async withTopUp(error: unknown, brandId: string): Promise<unknown> {
     if (!(error instanceof UnprocessableEntityException)) return error;
