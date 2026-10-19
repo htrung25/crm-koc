@@ -19,9 +19,14 @@ export interface CampaignProductBenefit {
   delivery: string;
 }
 
+/** Snapshot gửi trước khi có deliverableId không mang trường này: bên đọc phải xử lý thiếu. */
+export interface CampaignSnapshotDeliverable extends Record<string, unknown> {
+  deliverableId?: string;
+}
+
 export interface CampaignSnapshot {
   campaign: Record<string, unknown>;
-  deliverables: Record<string, unknown>[];
+  deliverables: CampaignSnapshotDeliverable[];
   assets: Record<string, unknown>[];
 }
 
