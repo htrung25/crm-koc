@@ -77,13 +77,13 @@ function buildHeaders({
     headers['x-device-id'] = clientContext.deviceId;
   }
 
-  if (clientContext?.forwardedFor) {
-    // Giữ nguyên cả chuỗi: phần tử đầu là client, các phần sau là proxy trung
-    // gian — backend cần đủ chuỗi để tự quyết định tin tới đâu.
-    headers['x-forwarded-for'] = clientContext.forwardedFor;
-
-    const ip = clientIpOf(clientContext);
-    if (ip) headers['x-real-ip'] = ip;
+  // nginx trước API ghi đè x-real-ip và nối IP của Vercel vào x-forwarded-for,
+  // nên IP trình duyệt đi riêng qua x-client-ip; API chỉ tin khi secret khớp.
+  const ip = clientContext ? clientIpOf(clientContext) : null;
+  const proxySecret = process.env.INTERNAL_PROXY_SECRET;
+  if (ip && proxySecret) {
+    headers['x-client-ip'] = ip;
+    headers['x-proxy-secret'] = proxySecret;
   }
 
   if (clientContext?.userAgent) {

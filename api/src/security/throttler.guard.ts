@@ -8,6 +8,7 @@ import type {
   ThrottlerStorage,
 } from '@nestjs/throttler';
 import { EThrottleKeyMode } from '../common/enum/throttle-key-modes.enum';
+import { extractClientIp } from '../common/util/ip.util';
 import { THROTTLE_KEY_MODE } from './throttle-key.decorator';
 
 interface ThrottledRequest {
@@ -15,7 +16,6 @@ interface ThrottledRequest {
   user?: { id?: string };
   body?: { email?: unknown };
   ip?: string;
-  ips?: string[];
   method?: string;
   route?: { path?: string };
 }
@@ -108,8 +108,6 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   }
 
   private resolveIp(request: ThrottledRequest): string {
-    // req.ips chỉ có giá trị khi bật trust proxy; phần tử đầu là client thật
-    const ips = request.ips;
-    return ips?.length ? ips[0] : (request.ip ?? 'unknown');
+    return extractClientIp(request);
   }
 }

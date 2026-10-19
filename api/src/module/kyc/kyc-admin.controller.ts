@@ -31,6 +31,7 @@ import { SuperAdminGuard } from '../admin/super-admin.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { KycFilterDto, KycSubmissionDto, ReviewKycDto } from './dto/kyc.dto';
 import { KycService } from './kyc.service';
+import { extractClientIp } from '../../common/util/ip.util';
 
 @ApiTags('Admin-KYC')
 @ApiBearerAuth('access-token')
@@ -89,15 +90,7 @@ export class KycAdminController {
     @Param('documentId', ParseUUIDPipe) documentId: string,
     @Res() res: Response,
   ) {
-    const rawForwarded = request.headers['x-forwarded-for'];
-    const ipAddress =
-      (typeof rawForwarded === 'string'
-        ? rawForwarded.split(',')[0]?.trim()
-        : Array.isArray(rawForwarded)
-          ? rawForwarded[0]?.trim()
-          : null) ||
-      request.ip ||
-      null;
+    const ipAddress = extractClientIp(request);
     const userAgent = (request.headers['user-agent'] as string) || null;
 
     const { document, streamResult } =
