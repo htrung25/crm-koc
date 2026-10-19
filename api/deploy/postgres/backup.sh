@@ -61,7 +61,8 @@ backup() {
 }
 
 verify() {
-  local work drill latest
+  # work/drill không để local: trap EXIT chạy sau khi hàm trả về.
+  local latest
   work=$(mktemp -d)
   drill="crm-koc-drill-$stack"
   trap 'docker rm -f "$drill" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT

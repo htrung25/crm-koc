@@ -11,10 +11,12 @@ Không có secret nào trong tài liệu này. Mọi giá trị nhạy cảm n�
 1. **R2:** tạo bucket riêng (vd `crm-koc-db-backup`), **không** dùng chung bucket
    KYC. Tạo API token *Object Read & Write* chỉ cho bucket này. Thêm lifecycle
    rule xoá object sau 30 ngày.
-2. **Cấu hình** (user `deploy`). Giá trị không có dấu nháy, không có dấu cách —
-   file vừa bị `docker --env-file` đọc vừa bị bash source:
+2. **Cấu hình.** `/srv/crm-koc` thuộc root và `deploy` không có sudo, nên tạo
+   thư mục bằng user `ubuntu`:
+   `sudo install -d -m 700 -o deploy -g deploy /srv/crm-koc/backup`. Phần còn
+   lại chạy bằng `deploy`. Giá trị không có dấu nháy, không có dấu cách — file
+   vừa bị `docker --env-file` đọc vừa bị bash source:
    ```bash
-   mkdir -p /srv/crm-koc/backup && chmod 700 /srv/crm-koc/backup
    cat > /srv/crm-koc/backup/.env <<'EOF'
    BACKUP_BUCKET=crm-koc-db-backup
    RCLONE_CONFIG_R2_TYPE=s3
