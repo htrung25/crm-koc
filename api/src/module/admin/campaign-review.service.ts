@@ -21,6 +21,10 @@ import {
   ELoginAction,
 } from '../../common/enum/audit-log.enum';
 import { ERole } from '../../common/enum/roles.enum';
+import { ESortOrder } from '../../common/enum/sort-fields.enum';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+import { validateListQuery } from '../../common/util/list-query.util';
+import { PaginatedResult, paginate } from '../../common/util/pagination.util';
 import { AuditLogService } from './audit-log.service';
 import { KycService } from '../kyc/kyc.service';
 import { EscrowService } from '../payment/escrow.service';
@@ -58,6 +62,42 @@ export class CampaignReviewService {
     private readonly audit: AuditLogService,
     private readonly escrow: EscrowService,
   ) {}
+
+  async findQueue(
+    query: PaginationDto = {},
+  ): Promise<PaginatedResult<CampaignReviewSubmission>> {
+    const filters = validateListQuery(PaginationDto, query);
+    const qb = this.submissions
+      .createQueryBuilder('submission')
+      .innerJoin('submission.campaign', 'campaign')
+      .leftJoin('campaign.brand', 'brand')
+      .leftJoin('campaign.category', 'category')
+      .select([
+        'submission.id',
+        'submission.revisionNumber',
+        'submission.campaignVersion',
+        'submission.submittedAt',
+        'campaign.id',
+        'campaign.code',
+        'campaign.title',
+        'campaign.creatorCount',
+        'campaign.cashBudget',
+        'campaign.applicationDeadline',
+        'brand.accountId',
+        'brand.brandName',
+        'category.id',
+        'category.name',
+      ])
+      .where('submission.status = :open', {
+        open: EReviewSubmissionStatus.OPEN,
+      })
+      .andWhere('campaign.status = :pending', {
+        pending: ECampaignStatus.PENDING_APPROVAL,
+      })
+      .orderBy('submission.submittedAt', ESortOrder.ASC)
+      .addOrderBy('submission.id', ESortOrder.ASC);
+    return paginate(qb, filters);
+  }
 
   @Transactional()
   async approve(
