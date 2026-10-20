@@ -2,8 +2,11 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Campaign } from './campaign.entity';
 import {
   EReviewDecision,
   EReviewSubmissionStatus,
@@ -21,6 +24,10 @@ export class CampaignReviewSubmission {
   @Column({ type: 'uuid' })
   campaignId: string;
 
+  @ManyToOne(() => Campaign, { onDelete: 'RESTRICT', onUpdate: 'CASCADE' })
+  @JoinColumn({ name: 'campaign_id' })
+  campaign?: Campaign;
+
   /** Tăng tuần tự trong phạm vi một campaign, bắt đầu từ 1. */
   @Column({ type: 'integer' })
   revisionNumber: number;
@@ -35,7 +42,6 @@ export class CampaignReviewSubmission {
   })
   status: EReviewSubmissionStatus;
 
-  /** Bản chụp theo giá trị, KHÔNG phải tham chiếu tới campaign đang sống. */
   @Column({ type: 'jsonb' })
   snapshot: CampaignSnapshot;
 

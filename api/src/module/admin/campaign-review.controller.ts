@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
@@ -31,6 +33,9 @@ import {
   ApproveCampaignDto,
   CampaignApprovedResponseDto,
 } from './dto/approve-campaign.dto';
+import { CampaignReviewItemDto } from './dto/campaign-review-list.dto';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
 
 @ApiTags('Admin-Campaign')
 @ApiBearerAuth('access-token')
@@ -39,6 +44,22 @@ import {
 @Controller('admin/campaign-reviews')
 export class CampaignReviewController {
   constructor(private readonly reviews: CampaignReviewService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Campaign review queue',
+    description:
+      'Open submissions of campaigns still PENDING_APPROVAL, oldest first. ' +
+      'Use id as submissionId and campaignVersion as expectedCampaignVersion ' +
+      'when calling /decision.',
+  })
+  @ApiFilterResponse(CampaignReviewItemDto)
+  @ApiBadRequestResponse({ description: 'Invalid page or limit' })
+  @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
+  @ApiForbiddenResponse({ description: 'Admin role/IP required' })
+  findQueue(@Query() query: PaginationDto) {
+    return this.reviews.findQueue(query);
+  }
 
   @Post(':submissionId/decision')
   @HttpCode(200)
