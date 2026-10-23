@@ -115,16 +115,7 @@ export class CollaborationService {
       throw new NotFoundException('campaign does not exist');
     }
     this.assertCampaignApproved(campaign);
-    // Quá hạn thì job sẽ đóng ký quỹ; nhận thêm lúc này là giữ chỗ trên tiền sắp hoàn.
-    if (
-      campaign.applicationDeadline &&
-      campaign.applicationDeadline.getTime() <= Date.now()
-    ) {
-      throw new UnprocessableEntityException({
-        businessCode: EBusinessCode.CAMPAIGN_DEADLINE_PASSED,
-        message: 'campaign application deadline has passed',
-      });
-    }
+    this.assertBeforeDeadline(campaign);
     this.assertPriceMatchesCampaign(campaign, dto.agreedPrice);
     const warnings = await this.creatorCriteriaWarnings(
       campaign,
@@ -188,6 +179,19 @@ export class CollaborationService {
       message: `campaign is ${CAMPAIGN_STATUS_LABEL[campaign.status]}, only approved campaigns accept collaborations`,
       status: campaign.status,
     });
+  }
+
+  // Quá hạn thì job sẽ đóng ký quỹ.
+  private assertBeforeDeadline(campaign: Campaign): void {
+    if (
+      campaign.applicationDeadline &&
+      campaign.applicationDeadline.getTime() <= Date.now()
+    ) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_DEADLINE_PASSED,
+        message: 'campaign application deadline has passed',
+      });
+    }
   }
 
   private assertPriceMatchesCampaign(
@@ -367,6 +371,20 @@ export class CollaborationService {
         businessCode: EBusinessCode.COLLABORATION_PRICE_PROPOSAL_OPEN,
         message: `a price of ${collab.proposedPrice} is still proposed, accept or withdraw it first`,
       });
+    }
+
+    // Nhận lời mời: campaign phải còn sống. Chỉ cạnh PENDING → ACTIVE; SUBMITTED
+    // → ACTIVE là trả bài cho việc đang dở, quá hạn vẫn phải làm tiếp được.
+    if (
+      collab.status === ECollaborationStatus.PENDING &&
+      next === ECollaborationStatus.ACTIVE &&
+      collab.campaignId
+    ) {
+      const campaign = await this.campaignRepository.findOneByOrFail({
+        id: collab.campaignId,
+      });
+      this.assertCampaignApproved(campaign);
+      this.assertBeforeDeadline(campaign);
     }
 
     const patch: Partial<Collaboration> = { status: next };

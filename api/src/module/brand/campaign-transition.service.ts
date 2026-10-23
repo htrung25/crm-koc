@@ -25,6 +25,8 @@ import { Campaign } from './entities/campaign.entity';
 import { CampaignStatusHistory } from './entities/campaign-status-history.entity';
 import { CampaignReviewSubmission } from './entities/campaign-review-submission.entity';
 import type { CampaignTransitionInput } from './types/campaign.types';
+import { Collaboration } from '../collaboration/entities/collaboration.entity';
+import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 
 @Injectable()
 export class CampaignTransitionService {
@@ -35,6 +37,8 @@ export class CampaignTransitionService {
     private readonly historyRepository: Repository<CampaignStatusHistory>,
     @InjectRepository(CampaignReviewSubmission)
     private readonly submissionRepository: Repository<CampaignReviewSubmission>,
+    @InjectRepository(Collaboration)
+    private readonly collaborationRepository: Repository<Collaboration>,
     private readonly escrowService: EscrowService,
   ) {}
 
@@ -55,6 +59,7 @@ export class CampaignTransitionService {
     await this.appendHistory(input, campaign);
     // Mọi đường kết thúc campaign đều qua đây
     if (input.next === ECampaignStatus.CANCELLED) {
+      await this.cancelPendingCollaborations(campaign.id);
       await this.escrowService.close(campaign.id);
     }
     if (
@@ -67,6 +72,20 @@ export class CampaignTransitionService {
       );
     }
     return campaign;
+  }
+
+  private async cancelPendingCollaborations(campaignId: string): Promise<void> {
+    const pending = await this.collaborationRepository.find({
+      where: { campaignId, status: ECollaborationStatus.PENDING },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const collab of pending) {
+      await this.collaborationRepository.update(
+        { id: collab.id },
+        { status: ECollaborationStatus.CANCELLED, cancelledAt: new Date() },
+      );
+      await this.escrowService.unreserve(collab);
+    }
   }
 
   /** Đích không hợp lệ thì 422, actor không được phép thì 403. */

@@ -16,6 +16,7 @@ import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import { CampaignReviewSubmission } from './entities/campaign-review-submission.entity';
 import { CampaignStatusHistory } from './entities/campaign-status-history.entity';
 import { KycModule } from '../kyc/kyc.module';
+import { Collaboration } from '../collaboration/entities/collaboration.entity';
 import { PaymentModule } from '../payment/payment.module';
 import { SystemConfigurationModule } from '../system-configuration/system-configuration.module';
 import { CampaignAssetController } from './campaign-asset.controller';
@@ -33,6 +34,7 @@ import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campai
       CampaignAsset,
       CampaignStatusHistory,
       CampaignReviewSubmission,
+      Collaboration,
     ]),
     SecurityModule,
     KycModule,
