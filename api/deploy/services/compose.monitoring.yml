@@ -17,9 +17,51 @@ services:
     # được http://api-worker:3000/health/ready. Bật prod thì thêm prod_internal.
     networks: [default, staging_internal]
 
+  # Beszel: CPU/RAM/disk của VPS và từng container. KEY/TOKEN lấy từ hộp thoại
+  # "Add system" của hub, đặt trong .env cạnh file này (compose tự đọc).
+  beszel:
+    image: henrygd/beszel:0.21.1
+    restart: unless-stopped
+    environment:
+      APP_URL: https://monitor.crm-koc.duckdns.org
+    ports:
+      - '127.0.0.1:3004:8090'
+    volumes:
+      - beszel-data:/beszel_data
+      - beszel-socket:/beszel_socket
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  beszel-agent:
+    image: henrygd/beszel-agent:0.21.1
+    restart: unless-stopped
+    # host network để đo băng thông thật của VPS, không phải của container.
+    network_mode: host
+    volumes:
+      - beszel-agent-data:/var/lib/beszel-agent
+      - beszel-socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      HUB_URL: http://127.0.0.1:3004
+      # Để trống được: lần đầu hub phải chạy trước mới có KEY, agent tự restart chờ.
+      KEY: ${BESZEL_KEY:-}
+      TOKEN: ${BESZEL_TOKEN:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+
 networks:
   staging_internal:
     external: true
 
 volumes:
   kuma-data:
+  beszel-data:
+  beszel-socket:
+  beszel-agent-data:

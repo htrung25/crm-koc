@@ -14,6 +14,9 @@ local_dir="$conf_dir/$stack"
 pg="crm-koc-${stack}-db-postgres-1"
 keep_local=3
 
+if grep -q '&' "$conf_dir/.env"; then
+  echo "cảnh báo: $conf_dir/.env có '&' — URL kuma phải bỏ phần ?status=..." >&2
+fi
 set -a
 . "$conf_dir/.env"
 set +a

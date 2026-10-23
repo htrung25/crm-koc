@@ -34,7 +34,8 @@ Không có secret nào trong tài liệu này. Mọi giá trị nhạy cảm n�
 3. **Chép `passphrase` ra ngoài VPS** (password manager). Mất VPS + mất file này
    = backup trên R2 thành rác.
 4. **Uptime-kuma:** tạo monitor kiểu *Push*, heartbeat interval 25h, dán URL vào
-   `KUMA_PUSH_URL_<STACK>`.
+   `KUMA_PUSH_URL_<STACK>` **bỏ phần `?status=up&msg=OK&ping=`** (script tự thêm;
+   giữ lại thì `&` làm biến rỗng khi source, không ping được).
 5. **Gỡ cron cũ hỏng** (cần sudo): `sudo rm /etc/cron.d/crm-koc-backup`.
 6. **Cron** — `crontab -e` bằng user `deploy`:
    ```cron
