@@ -133,6 +133,9 @@ export class CampaignTransitionService {
       .update(Campaign)
       .set({
         ...input.patch,
+        ...(input.next === ECampaignStatus.CANCELLED
+          ? { cancelledAt: () => 'now()' }
+          : {}),
         status: input.next,
         version: () => '"version" + 1',
       })
@@ -141,14 +144,10 @@ export class CampaignTransitionService {
         expectedStatus: input.expectedStatus,
       });
 
-    // Ràng quyền sở hữu ngay trong WHERE: brand khác không đổi được, và cũng
-    // không phân biệt được 404 với 409 để dò xem campaign có tồn tại hay không.
     if (input.brandId !== undefined) {
       query.andWhere('brand_id = :brandId', { brandId: input.brandId });
     }
 
-    // SYSTEM không đọc trước nên không có version để so; chạy lại thấy status
-    // đã đổi thì affected = 0 và caller tự hiểu là đã có người làm rồi.
     if (input.expectedVersion !== undefined) {
       query.andWhere('version = :expectedVersion', {
         expectedVersion: input.expectedVersion,

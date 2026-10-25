@@ -119,7 +119,7 @@ export class CampaignService {
     return paginate(qb, filters);
   }
 
-  /** Mở lại bản nháp: campaign + deliverables + còn thiếu gì để gửi duyệt. */
+  // Mở lại bản nháp: campaign + deliverables + trường dữ liệu còn thiếu.
   async findDetail(brandId: string, id: string): Promise<CampaignDetail> {
     const campaign = await this.campaignRepository.findOne({
       where: { id, brandId },
@@ -129,7 +129,9 @@ export class CampaignService {
     }
 
     const input = await this.loadValidationInput(campaign);
-    const { warnings } = await this.validateCampaign(input, 'draft');
+    const warnings = EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status)
+      ? (await this.validateCampaign(input, 'draft')).warnings
+      : [];
     return { campaign, deliverables: input.deliverables, warnings };
   }
 
