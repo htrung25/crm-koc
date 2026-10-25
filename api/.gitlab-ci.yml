@@ -33,8 +33,8 @@ api:route-check:
   extends: .api
   script: npm run check:routes
 
-# API chưa có test nào: migration mới nhất phải lên được và lùi lại được trên
-# database trống.
+# Migration mới nhất phải lên được và lùi lại được trên database trống; ở giữa
+# chạy integration test (*.int-spec.ts) trên schema vừa migrate.
 api:migration-smoke:
   extends: .api
   services:
@@ -48,4 +48,5 @@ api:migration-smoke:
   script:
     - npm run build
     - npm run migration:run
+    - npm run test:int
     - npm run migration:revert
