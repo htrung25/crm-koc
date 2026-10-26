@@ -13,7 +13,7 @@ import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { ECampaignStatus } from '../../common/enum/campaign.enum';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 import { fromCents, toCents } from '../../common/util/money.util';
-import type { Collaboration } from '../collaboration/entities/collaboration.entity';
+import { Collaboration } from '../collaboration/entities/collaboration.entity';
 
 @Injectable()
 export class EscrowService {
@@ -22,6 +22,8 @@ export class EscrowService {
   constructor(
     @InjectRepository(Escrow)
     private readonly escrowRepository: Repository<Escrow>,
+    @InjectRepository(Collaboration)
+    private readonly collaborationRepository: Repository<Collaboration>,
     private readonly walletService: WalletService,
   ) {}
 
@@ -115,6 +117,60 @@ export class EscrowService {
     if (credited) {
       await this.release(escrow.campaignId, price, true);
     }
+  }
+
+  // Quá application_deadline thì creator không nhận được lời mời nữa (7015):
+  // huỷ lời mời còn PENDING để nhả suất, chạy trước closeExpired.
+  async cancelExpiredInvitations(): Promise<number> {
+    const rows = await this.escrowRepository.query<{ id: string }[]>(
+      `
+      SELECT k."id"
+        FROM "collaborations" k
+        JOIN "campaigns" c ON c."id" = k."campaign_id"
+       WHERE k."status" = $1
+         AND c."status" = $2
+         AND c."application_deadline" < now()
+       ORDER BY c."application_deadline"
+       LIMIT $3
+      `,
+      [
+        ECollaborationStatus.PENDING,
+        ECampaignStatus.APPROVED,
+        EXPIRED_ESCROW_BATCH,
+      ],
+    );
+
+    let cancelled = 0;
+    for (const { id } of rows) {
+      try {
+        if (await this.cancelInvitation(id)) cancelled++;
+      } catch (error) {
+        this.logger.error(
+          `cancel expired invitation failed for collaboration ${id}`,
+          error as Error,
+        );
+      }
+    }
+    if (cancelled) {
+      this.logger.log(`cancelled ${cancelled} expired invitations`);
+    }
+    return cancelled;
+  }
+
+  // Khoá dòng rồi kiểm lại PENDING: brand/creator có thể vừa huỷ trước job.
+  @Transactional()
+  private async cancelInvitation(id: string): Promise<boolean> {
+    const collab = await this.collaborationRepository.findOne({
+      where: { id, status: ECollaborationStatus.PENDING },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!collab) return false;
+    await this.collaborationRepository.update(
+      { id },
+      { status: ECollaborationStatus.CANCELLED, cancelledAt: new Date() },
+    );
+    await this.unreserve(collab);
+    return true;
   }
 
   // Quá application_deadline mà chưa có hợp tác nào (trừ đã huỷ): không còn ai

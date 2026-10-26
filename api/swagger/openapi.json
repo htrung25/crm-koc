@@ -1746,6 +1746,81 @@
         ]
       }
     },
+    "/admin/campaign-reviews": {
+      "get": {
+        "description": "Open submissions of campaigns still PENDING_APPROVAL, oldest first. Use id as submissionId and campaignVersion as expectedCampaignVersion when calling /decision.",
+        "operationId": "CampaignReviewController_findQueue",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignReviewItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid page or limit"
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Campaign review queue",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
     "/admin/campaign-reviews/{submissionId}/decision": {
       "post": {
         "description": "Currently supports decision=approve only. Any admin with an allowed IP may approve.",
@@ -2144,7 +2219,7 @@
     },
     "/brand/campaigns/{id}": {
       "get": {
-        "description": "Returns wizardStep so the client can jump back to the step in progress, and version to send along with the next write.",
+        "description": "Returns wizardStep so the client can jump back to the step in progress, and version to send along with the next write. warnings[] lists what is still missing before submit; it never blocks saving.",
         "operationId": "CampaignController_findOne",
         "parameters": [
           {
@@ -2158,7 +2233,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Campaign and its deliverable list"
+            "description": "Campaign, its deliverable list and draft warnings"
           },
           "401": {
             "description": "Missing, invalid or expired token"
@@ -2181,7 +2256,7 @@
         ]
       },
       "patch": {
-        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent.",
+        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent. The response adds warnings[]: what is still missing before submit, always with HTTP 200.",
         "operationId": "CampaignController_update",
         "parameters": [
           {
@@ -2334,7 +2409,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubmitCampaignDto"
+                "$ref": "#/components/schemas/CampaignVersionDto"
               }
             }
           }
@@ -2372,6 +2447,121 @@
           }
         ],
         "summary": "Submit a campaign for admin review",
+        "tags": [
+          "Brand-Campaign"
+        ]
+      }
+    },
+    "/brand/campaigns/{id}/cancel": {
+      "post": {
+        "description": "Moves the campaign to CANCELLED. Escrow not reserved by a collaboration goes back to the brand wallet now; reserved amounts return when each open collaboration is cancelled, or go to the creator when it completes.",
+        "operationId": "CampaignController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Version has changed"
+          },
+          "422": {
+            "description": "Campaign is already cancelled"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Cancel a campaign",
+        "tags": [
+          "Brand-Campaign"
+        ]
+      }
+    },
+    "/brand/campaigns/{id}/withdraw": {
+      "post": {
+        "description": "Moves PENDING_APPROVAL back to DRAFT so the brand can edit again. The open review submission is invalidated; submitting again opens a new revision.",
+        "operationId": "CampaignController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Version has changed, or admin already decided"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Withdraw a campaign from admin review",
         "tags": [
           "Brand-Campaign"
         ]
@@ -5980,6 +6170,123 @@
           "createdAt"
         ]
       },
+      "CampaignReviewBrandItemDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "accountId",
+          "brandName"
+        ]
+      },
+      "CampaignReviewCategoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CampaignReviewCampaignItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "creatorCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "cashBudget": {
+            "type": "string",
+            "nullable": true,
+            "example": "3000000"
+          },
+          "applicationDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "brand": {
+            "$ref": "#/components/schemas/CampaignReviewBrandItemDto"
+          },
+          "category": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CampaignReviewCategoryItemDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "creatorCount",
+          "cashBudget",
+          "applicationDeadline",
+          "brand",
+          "category"
+        ]
+      },
+      "CampaignReviewItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Submission id for /decision"
+          },
+          "revisionNumber": {
+            "type": "number",
+            "description": "Review round of this campaign, from 1"
+          },
+          "campaignVersion": {
+            "type": "number",
+            "description": "Pass as expectedCampaignVersion on decision"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignReviewCampaignItemDto"
+          }
+        },
+        "required": [
+          "id",
+          "revisionNumber",
+          "campaignVersion",
+          "submittedAt",
+          "campaign"
+        ]
+      },
       "CampaignApprovalChecklistDto": {
         "type": "object",
         "properties": {
@@ -6612,7 +6919,7 @@
         "type": "object",
         "properties": {}
       },
-      "SubmitCampaignDto": {
+      "CampaignVersionDto": {
         "type": "object",
         "properties": {
           "expectedVersion": {
@@ -6661,6 +6968,27 @@
           "version",
           "revisionNumber",
           "submittedAt"
+        ]
+      },
+      "CampaignTransitionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "number",
+            "description": "Status after the transition"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version"
         ]
       },
       "CampaignAssetResponseDto": {

@@ -35,6 +35,7 @@ import { Escrow } from '../module/payment/entities/escrow.entity';
 import { Wallet } from '../module/payment/entities/wallet.entity';
 import { WalletTransaction } from '../module/payment/entities/wallet-transaction.entity';
 import { EscrowService } from '../module/payment/escrow.service';
+import { Collaboration } from '../module/collaboration/entities/collaboration.entity';
 import { WalletService } from '../module/payment/wallet.service';
 import { EscrowExpiryProcessor } from '../module/payment/processors/escrow-expiry.processor';
 import { OtpService } from '../security/otp.service';
@@ -55,6 +56,7 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
       Escrow,
       Wallet,
       WalletTransaction,
+      Collaboration,
     ]),
   ],
   controllers: [WorkerHealthController],

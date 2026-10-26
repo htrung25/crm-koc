@@ -35,6 +35,7 @@ export class EscrowExpiryProcessor
 
   async process(job: Job): Promise<void> {
     if (job.name === JOB_CLOSE_EXPIRED_ESCROWS) {
+      await this.escrowService.cancelExpiredInvitations();
       await this.escrowService.closeExpired();
       return;
     }
