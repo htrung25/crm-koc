@@ -16,6 +16,7 @@ import { SepayWebhookController } from './sepay-webhook.controller';
 import { WalletController } from './wallet.controller';
 import { Escrow } from './entities/escrow.entity';
 import { EscrowService } from './escrow.service';
+import { Collaboration } from '../collaboration/entities/collaboration.entity';
 import { SystemConfigurationModule } from '../system-configuration/system-configuration.module';
 import { KycModule } from '../kyc/kyc.module';
 
@@ -28,6 +29,7 @@ import { KycModule } from '../kyc/kyc.module';
       WalletTransaction,
       Deposit,
       Escrow,
+      Collaboration,
     ]),
     SystemConfigurationModule,
     KycModule,
