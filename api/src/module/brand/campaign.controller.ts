@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  NotImplementedException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -330,6 +331,35 @@ export class CampaignController {
       status: campaign.status,
       version: campaign.version,
     };
+  }
+
+  @Post(':id/close-recruitment')
+  @ApiOperation({
+    summary: 'Close recruitment before the application deadline',
+    description:
+      'Brand ends recruitment early on an APPROVED campaign: pending ' +
+      'invitations are cancelled, escrow not reserved by a collaboration ' +
+      'goes back to the brand wallet, and applicationDeadline is set to now. ' +
+      'Running collaborations continue. Cannot be undone.',
+  })
+  @ApiOkResponse({ type: CampaignTransitionResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Missing, invalid or expired token',
+  })
+  @ApiNotFoundResponse({ description: 'Campaign does not exist' })
+  @ApiConflictResponse({ description: 'Version has changed' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Campaign is not APPROVED, or recruitment is already closed',
+  })
+  closeRecruitment(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CampaignVersionDto,
+  ): Promise<CampaignTransitionResponseDto> {
+    void request;
+    void id;
+    void dto;
+    throw new NotImplementedException('close recruitment is not available yet');
   }
 
   /* expectedVersion đi qua query nên luôn là chuỗi. */

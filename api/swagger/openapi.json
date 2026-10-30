@@ -2567,6 +2567,65 @@
         ]
       }
     },
+    "/brand/campaigns/{id}/close-recruitment": {
+      "post": {
+        "description": "Brand ends recruitment early on an APPROVED campaign: pending invitations are cancelled, escrow not reserved by a collaboration goes back to the brand wallet, and applicationDeadline is set to now. Running collaborations continue. Cannot be undone.",
+        "operationId": "CampaignController_closeRecruitment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Version has changed"
+          },
+          "422": {
+            "description": "Campaign is not APPROVED, or recruitment is already closed"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Close recruitment before the application deadline",
+        "tags": [
+          "Brand-Campaign"
+        ]
+      }
+    },
     "/brand/campaigns/{campaignId}/assets": {
       "get": {
         "operationId": "CampaignAssetController_list",
