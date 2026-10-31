@@ -173,8 +173,8 @@ export class EscrowService {
     return true;
   }
 
-  // Quá application_deadline mà chưa có hợp tác nào (trừ đã huỷ): không còn ai
-  // nhận tiền, hoàn ký quỹ
+  // Đóng tuyển: quá application_deadline thì không ai vào thêm được, phần
+  // trống về ví brand. Phần của collab đang chạy ở lại, kết thúc thì đi qua freeSlot.
   async closeExpired(): Promise<number> {
     const rows = await this.escrowRepository.query<{ campaign_id: string }[]>(
       `
@@ -184,18 +184,10 @@ export class EscrowService {
        WHERE e."closed_at" IS NULL
          AND c."status" = $1
          AND c."application_deadline" < now()
-         AND NOT EXISTS (
-           SELECT 1 FROM "collaborations" k
-            WHERE k."campaign_id" = e."campaign_id" AND k."status" <> $2
-         )
        ORDER BY c."application_deadline"
-       LIMIT $3
+       LIMIT $2
       `,
-      [
-        ECampaignStatus.APPROVED,
-        ECollaborationStatus.CANCELLED,
-        EXPIRED_ESCROW_BATCH,
-      ],
+      [ECampaignStatus.APPROVED, EXPIRED_ESCROW_BATCH],
     );
 
     let closed = 0;
