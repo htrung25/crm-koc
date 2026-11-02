@@ -28,4 +28,7 @@ export type CampaignTransitionPatch = Omit<
   QueryDeepPartialEntity<Campaign>,
   'id' | 'brandId' | 'status' | 'version'
 >;
-export type { CampaignTransitionInput } from '../interfaces/campaign.interfaces';
+export type {
+  CampaignActor,
+  CampaignTransitionInput,
+} from '../interfaces/campaign.interfaces';

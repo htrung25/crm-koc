@@ -4,8 +4,8 @@ export enum ECampaignStatus {
   CHANGES_REQUESTED = 3,
   REJECTED = 4,
   APPROVED = 5,
-  /** Huỷ chủ động. Khác EXPIRED — hệ thống kết thúc vì không tuyển được ai. */
   CANCELLED = 6,
+  COMPLETED = 7,
 }
 
 export enum ECampaignObjective {
@@ -27,7 +27,6 @@ export enum EPricingModel {
 
 export enum ECategoryPolicy {
   ALLOWED = 'allowed',
-  /** Gửi duyệt được, nhưng admin phải có thêm checklist/chứng từ. */
   RESTRICTED = 'restricted',
   PROHIBITED = 'prohibited',
 }

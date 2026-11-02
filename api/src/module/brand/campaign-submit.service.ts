@@ -115,6 +115,18 @@ export class CampaignSubmitService {
     );
   }
 
+  async complete(
+    brandId: string,
+    id: string,
+    expectedVersion: number,
+  ): Promise<Campaign> {
+    return this.transitionService.complete(
+      id,
+      { type: ECampaignActorType.BRAND, id: brandId },
+      expectedVersion,
+    );
+  }
+
   // Ví thiếu tiền: kèm lệnh nạp đúng số còn thiếu để brand quét QR rồi gửi lại.
   private async withTopUp(error: unknown, brandId: string): Promise<unknown> {
     if (!(error instanceof UnprocessableEntityException)) return error;

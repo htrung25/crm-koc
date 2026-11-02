@@ -3,6 +3,7 @@ import {
   ECampaignContentType,
   ECampaignStatus,
 } from '../../../common/enum/campaign.enum';
+import { ECollaborationStatus } from '../../../common/enum/collaboration-status.enum';
 import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
 import {
   ECampaignSortField,
@@ -129,6 +130,7 @@ export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
   'submittedAt',
   'approvedAt',
   'cancelledAt',
+  'completedAt',
   'cancelReasonCode',
   'createdAt',
   'updatedAt',
@@ -187,6 +189,7 @@ export const CAMPAIGN_STATUS_LABEL: Record<ECampaignStatus, string> = {
   [ECampaignStatus.REJECTED]: 'rejected',
   [ECampaignStatus.APPROVED]: 'approved',
   [ECampaignStatus.CANCELLED]: 'cancelled',
+  [ECampaignStatus.COMPLETED]: 'completed',
 };
 
 export const ALL_CAMPAIGN_STATUSES = Object.values(ECampaignStatus).filter(
@@ -223,6 +226,19 @@ export const CAMPAIGN_TRANSITIONS: Record<
     // Sửa trường cam kết cốt lõi làm mất hiệu lực phê duyệt, campaign về nháp.
     [ECampaignStatus.DRAFT]: [ECampaignActorType.BRAND],
     [ECampaignStatus.CANCELLED]: [ECampaignActorType.BRAND],
+    // Brand kết thúc sớm, hoặc job khi đã đóng tuyển và hết hợp tác đang chạy.
+    [ECampaignStatus.COMPLETED]: [
+      ECampaignActorType.BRAND,
+      ECampaignActorType.SYSTEM,
+    ],
   },
   [ECampaignStatus.CANCELLED]: {},
+  [ECampaignStatus.COMPLETED]: {},
 };
+
+/** Hợp tác còn tiền trong ký quỹ chờ xử lý: chặn campaign COMPLETED. */
+export const RUNNING_COLLABORATION_STATUSES = [
+  ECollaborationStatus.ACTIVE,
+  ECollaborationStatus.SUBMITTED,
+  ECollaborationStatus.DISPUTED,
+];

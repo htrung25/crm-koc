@@ -37,6 +37,10 @@ import { WalletTransaction } from '../module/payment/entities/wallet-transaction
 import { EscrowService } from '../module/payment/escrow.service';
 import { Collaboration } from '../module/collaboration/entities/collaboration.entity';
 import { WalletService } from '../module/payment/wallet.service';
+import { Campaign } from '../module/brand/entities/campaign.entity';
+import { CampaignStatusHistory } from '../module/brand/entities/campaign-status-history.entity';
+import { CampaignReviewSubmission } from '../module/brand/entities/campaign-review-submission.entity';
+import { CampaignTransitionService } from '../module/brand/campaign-transition.service';
 import { EscrowExpiryProcessor } from '../module/payment/processors/escrow-expiry.processor';
 import { OtpService } from '../security/otp.service';
 import { KafkaModule } from '../infra/kafka/kafka.module';
@@ -57,6 +61,9 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
       Wallet,
       WalletTransaction,
       Collaboration,
+      Campaign,
+      CampaignStatusHistory,
+      CampaignReviewSubmission,
     ]),
   ],
   controllers: [WorkerHealthController],
@@ -74,6 +81,7 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
     StorageGcService,
     WalletService,
     EscrowService,
+    CampaignTransitionService,
     EscrowExpiryProcessor,
     {
       provide: BULL_HEALTH_QUEUES,

@@ -44,6 +44,8 @@ export enum EBusinessCode {
   CAMPAIGN_PLATFORM_MISMATCH = 7009,
   /** Brand đã chạm trần số campaign chưa kết thúc. */
   CAMPAIGN_LIMIT_REACHED = 7010,
+  /** Còn hợp tác ACTIVE/SUBMITTED/DISPUTED: chưa kết thúc campaign được. */
+  CAMPAIGN_HAS_ACTIVE_COLLABORATIONS = 7012,
   /** Ví brand không đủ cash_budget lúc gửi duyệt/duyệt, hoặc phần bù thương lượng. */
   CAMPAIGN_INSUFFICIENT_BALANCE = 7013,
   /** Pricing NEGOTIABLE không còn được hỗ trợ; chỉ nhận giá cố định. */

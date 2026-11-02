@@ -368,6 +368,44 @@ export class CampaignController {
     };
   }
 
+  @Post(':id/complete')
+  @ApiOperation({
+    summary: 'Complete an APPROVED campaign',
+    description:
+      'Brand ends the campaign early. Recruitment closes as in ' +
+      'close-recruitment, pending invitations are cancelled and unused escrow ' +
+      'goes back to the brand wallet. Every collaboration must be completed ' +
+      'or cancelled first. Campaigns also complete automatically once ' +
+      'recruitment is closed and no collaboration is running. Cannot be undone.',
+  })
+  @ApiOkResponse({ type: CampaignTransitionResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Missing, invalid or expired token',
+  })
+  @ApiNotFoundResponse({ description: 'Campaign does not exist' })
+  @ApiConflictResponse({ description: 'Version has changed' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Campaign is not APPROVED (7001), or collaborations are still active, ' +
+      'submitted or disputed (7012)',
+  })
+  async complete(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CampaignVersionDto,
+  ): Promise<CampaignTransitionResponseDto> {
+    const campaign = await this.submitService.complete(
+      request.user.id,
+      id,
+      dto.expectedVersion,
+    );
+    return {
+      id: campaign.id,
+      status: campaign.status,
+      version: campaign.version,
+    };
+  }
+
   /* expectedVersion đi qua query nên luôn là chuỗi. */
   private parseExpectedVersion(raw: string): number {
     const version = Number(raw);
