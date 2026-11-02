@@ -50,6 +50,8 @@ export enum EBusinessCode {
   CAMPAIGN_PRICING_UNSUPPORTED = 7014,
   /** Đã qua application_deadline: campaign không nhận thêm hợp tác. */
   CAMPAIGN_DEADLINE_PASSED = 7015,
+  /** Đủ suất: chạm creatorCount, hoặc ký quỹ trống không còn đủ một suất giá gốc. */
+  CAMPAIGN_FULL = 7016,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

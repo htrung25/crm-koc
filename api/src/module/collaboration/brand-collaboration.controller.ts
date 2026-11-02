@@ -79,6 +79,12 @@ export class BrandCollaborationController {
   @ApiConflictResponse({
     description: 'An open collaboration with this creator already exists',
   })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Campaign is not approved or past its deadline (7001, 7015), price ' +
+      'does not match (7005, 7006), campaign is full (7016), or escrow is ' +
+      'missing (8200)',
+  })
   async create(
     @Request() request: { user: AuthenticatedAccount },
     @Body() dto: CreateCollaborationDto,

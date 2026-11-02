@@ -56,6 +56,16 @@ export class EscrowService {
     }
   }
 
+  // Phần ký quỹ chưa giữ chỗ, tính bằng xu. null = campaign chưa có ký quỹ.
+  async freeCents(campaignId: string): Promise<bigint | null> {
+    const escrow = await this.escrowRepository.findOne({
+      where: { campaignId },
+      select: { heldAmount: true, reservedAmount: true },
+    });
+    if (!escrow) return null;
+    return toCents(escrow.heldAmount) - toCents(escrow.reservedAmount);
+  }
+
   // Tạo hợp tác: giữ chỗ agreedPrice trong phần ký quỹ còn trống.
   async reserve(campaignId: string, price: string): Promise<void> {
     const reserved = await this.escrowRepository

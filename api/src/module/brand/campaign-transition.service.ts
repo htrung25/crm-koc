@@ -17,6 +17,7 @@ import {
 } from '../../common/enum/campaign.enum';
 import {
   ALL_CAMPAIGN_STATUSES,
+  CAMPAIGN_REASON_RECRUITMENT_CLOSED,
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITIONS,
 } from './constants/campaign.constants';
@@ -71,6 +72,70 @@ export class CampaignTransitionService {
         { status: EReviewSubmissionStatus.INVALIDATED },
       );
     }
+    return campaign;
+  }
+
+  // Đóng tuyển sớm: status giữ APPROVED nên không qua apply()/CAMPAIGN_TRANSITIONS,
+  // nhưng vẫn tăng version và ghi lịch sử. Kết quả giống hệt lúc hết hạn tự nhiên.
+  @Transactional()
+  async closeRecruitment(
+    brandId: string,
+    campaignId: string,
+    expectedVersion: number,
+  ): Promise<Campaign> {
+    const input: CampaignTransitionInput = {
+      campaignId,
+      brandId,
+      expectedVersion,
+      expectedStatus: ECampaignStatus.APPROVED,
+      next: ECampaignStatus.APPROVED,
+      actor: { type: ECampaignActorType.BRAND, id: brandId },
+      reasonCode: CAMPAIGN_REASON_RECRUITMENT_CLOSED,
+      patch: {
+        applicationDeadline: () => 'now()',
+        recruitingStartAt: () =>
+          `CASE WHEN "recruiting_start_at" >= now() THEN now() - interval '1 second' ELSE "recruiting_start_at" END`,
+      },
+    };
+
+    const current = await this.campaignRepository.findOne({
+      where: { id: campaignId, brandId },
+      select: {
+        id: true,
+        status: true,
+        version: true,
+        applicationDeadline: true,
+      },
+    });
+    // Lệch version báo trước: client cầm dữ liệu cũ phải tải lại đã.
+    if (!current || current.version !== expectedVersion) {
+      throw await this.staleWriteError(input);
+    }
+    if (current.status !== ECampaignStatus.APPROVED) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_INVALID_TRANSITION,
+        message: `campaign is ${CAMPAIGN_STATUS_LABEL[current.status]}, only approved campaigns can close recruitment`,
+      });
+    }
+    if (
+      current.applicationDeadline &&
+      current.applicationDeadline.getTime() <= Date.now()
+    ) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_DEADLINE_PASSED,
+        message: 'recruitment is already closed',
+      });
+    }
+
+    if (!(await this.conditionalUpdate(input))) {
+      throw await this.staleWriteError(input);
+    }
+    const campaign = await this.campaignRepository.findOneByOrFail({
+      id: campaignId,
+    });
+    await this.appendHistory(input, campaign);
+    await this.cancelPendingCollaborations(campaignId);
+    await this.escrowService.close(campaignId);
     return campaign;
   }
 

@@ -113,6 +113,9 @@ export const CAMPAIGN_CONFIG_KEY = {
 /*Bị từ chối vì lý do trong danh sách này thì KHÔNG gửi lại được */
 export const NON_RESUBMITTABLE_REJECT_REASONS = ['policy_block', 'permanent'];
 
+/** reason_code của dòng lịch sử APPROVED → APPROVED khi brand đóng tuyển sớm. */
+export const CAMPAIGN_REASON_RECRUITMENT_CLOSED = 'recruitment_closed';
+
 /** Cột không thuộc nội dung nghiệp vụ nên không vào snapshot. */
 export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
   'id',

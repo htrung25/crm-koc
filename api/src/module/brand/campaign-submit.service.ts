@@ -102,6 +102,19 @@ export class CampaignSubmitService {
     });
   }
 
+  // Đóng tuyển trước hạn: huỷ lời mời PENDING, hoàn phần ký quỹ trống.
+  async closeRecruitment(
+    brandId: string,
+    id: string,
+    expectedVersion: number,
+  ): Promise<Campaign> {
+    return this.transitionService.closeRecruitment(
+      brandId,
+      id,
+      expectedVersion,
+    );
+  }
+
   // Ví thiếu tiền: kèm lệnh nạp đúng số còn thiếu để brand quét QR rồi gửi lại.
   private async withTopUp(error: unknown, brandId: string): Promise<unknown> {
     if (!(error instanceof UnprocessableEntityException)) return error;
