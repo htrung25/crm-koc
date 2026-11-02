@@ -161,6 +161,10 @@ export class Campaign {
   @Column({ type: 'timestamptz', nullable: true })
   cancelledAt: Date | null;
 
+  /** DB có CHECK: chỉ campaign đã hoàn thành mới có mốc này, và ngược lại. */
+  @Column({ type: 'timestamptz', nullable: true })
+  completedAt: Date | null;
+
   @Column({ type: 'varchar', length: 64, nullable: true })
   cancelReasonCode: string | null;
 

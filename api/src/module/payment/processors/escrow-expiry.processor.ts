@@ -8,6 +8,7 @@ import {
   QUEUE_CAMPAIGN,
   SCHEDULER_CLOSE_EXPIRED_ESCROWS,
 } from '../../../infra/queue/queue-names';
+import { CampaignTransitionService } from '../../brand/campaign-transition.service';
 import { EscrowService } from '../escrow.service';
 
 @Processor(QUEUE_CAMPAIGN)
@@ -19,6 +20,7 @@ export class EscrowExpiryProcessor
 
   constructor(
     private readonly escrowService: EscrowService,
+    private readonly transitionService: CampaignTransitionService,
     @InjectQueue(QUEUE_CAMPAIGN) private readonly queue: Queue,
   ) {
     super();
@@ -37,6 +39,7 @@ export class EscrowExpiryProcessor
     if (job.name === JOB_CLOSE_EXPIRED_ESCROWS) {
       await this.escrowService.cancelExpiredInvitations();
       await this.escrowService.closeExpired();
+      await this.transitionService.completeFinished();
       return;
     }
     this.logger.warn(`job campaign không nhận diện được: ${job.name}`);

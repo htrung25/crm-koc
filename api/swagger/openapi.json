@@ -2626,6 +2626,65 @@
         ]
       }
     },
+    "/brand/campaigns/{id}/complete": {
+      "post": {
+        "description": "Brand ends the campaign early. Recruitment closes as in close-recruitment, pending invitations are cancelled and unused escrow goes back to the brand wallet. Every collaboration must be completed or cancelled first. Campaigns also complete automatically once recruitment is closed and no collaboration is running. Cannot be undone.",
+        "operationId": "CampaignController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Version has changed"
+          },
+          "422": {
+            "description": "Campaign is not APPROVED (7001), or collaborations are still active, submitted or disputed (7012)"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Complete an APPROVED campaign",
+        "tags": [
+          "Brand-Campaign"
+        ]
+      }
+    },
     "/brand/campaigns/{campaignId}/assets": {
       "get": {
         "operationId": "CampaignAssetController_list",
@@ -6591,7 +6650,8 @@
               3,
               4,
               5,
-              6
+              6,
+              7
             ],
             "description": "Always DRAFT (1)"
           },
@@ -6621,7 +6681,8 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ]
       },
       "CampaignListItemDto": {
