@@ -2612,7 +2612,7 @@
             "description": "Version has changed"
           },
           "422": {
-            "description": "Campaign is not APPROVED, or recruitment is already closed"
+            "description": "Campaign is not APPROVED (7001), or recruitment is already closed (7015)"
           }
         },
         "security": [
@@ -4523,6 +4523,9 @@
           },
           "409": {
             "description": "An open collaboration with this creator already exists"
+          },
+          "422": {
+            "description": "Campaign is not approved or past its deadline (7001, 7015), price does not match (7005, 7006), campaign is full (7016), or escrow is missing (8200)"
           }
         },
         "security": [

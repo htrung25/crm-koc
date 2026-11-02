@@ -4,7 +4,6 @@ import {
   Controller,
   Get,
   Headers,
-  NotImplementedException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -349,17 +348,24 @@ export class CampaignController {
   @ApiNotFoundResponse({ description: 'Campaign does not exist' })
   @ApiConflictResponse({ description: 'Version has changed' })
   @ApiUnprocessableEntityResponse({
-    description: 'Campaign is not APPROVED, or recruitment is already closed',
+    description:
+      'Campaign is not APPROVED (7001), or recruitment is already closed (7015)',
   })
-  closeRecruitment(
+  async closeRecruitment(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CampaignVersionDto,
   ): Promise<CampaignTransitionResponseDto> {
-    void request;
-    void id;
-    void dto;
-    throw new NotImplementedException('close recruitment is not available yet');
+    const campaign = await this.submitService.closeRecruitment(
+      request.user.id,
+      id,
+      dto.expectedVersion,
+    );
+    return {
+      id: campaign.id,
+      status: campaign.status,
+      version: campaign.version,
+    };
   }
 
   /* expectedVersion đi qua query nên luôn là chuỗi. */

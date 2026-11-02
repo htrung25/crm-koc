@@ -14,13 +14,14 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { EscrowService } from '../payment/escrow.service';
 import { EAccountStatus } from '../../common/enum/account-statuses.enum';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import { assertEnum } from '../../common/util/enum-assert.util';
+import { toCents } from '../../common/util/money.util';
 import { PaginatedResult, paginate } from '../../common/util/pagination.util';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { AuthEntity } from '../auth/entities/auth.entity';
@@ -107,9 +108,10 @@ export class CollaborationService {
       throw new BadRequestException('creator account is not active');
     }
 
-    // Campaign phải thuộc chính brand đang gọi, đã được duyệt, và giá phải khớp cam kết của nó
+    // Campaign phải thuộc chính brand đang gọi, đã được duyệt, và giá phải khớp cam kết của nó.
     const campaign = await this.campaignRepository.findOne({
       where: { id: dto.campaignId, brandId },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!campaign) {
       throw new NotFoundException('campaign does not exist');
@@ -117,6 +119,7 @@ export class CollaborationService {
     this.assertCampaignApproved(campaign);
     this.assertBeforeDeadline(campaign);
     this.assertPriceMatchesCampaign(campaign, dto.agreedPrice);
+    await this.assertSlotAvailable(campaign);
     const warnings = await this.creatorCriteriaWarnings(
       campaign,
       dto.creatorId,
@@ -179,6 +182,31 @@ export class CollaborationService {
       message: `campaign is ${CAMPAIGN_STATUS_LABEL[campaign.status]}, only approved campaigns accept collaborations`,
       status: campaign.status,
     });
+  }
+
+  private async assertSlotAvailable(campaign: Campaign): Promise<void> {
+    const taken = await this.collaborationRepository.count({
+      where: {
+        campaignId: campaign.id,
+        status: Not(ECollaborationStatus.CANCELLED),
+      },
+    });
+    const free = await this.escrowService.freeCents(campaign.id);
+    const fullByCount =
+      campaign.creatorCount !== null && taken >= campaign.creatorCount;
+    // Chưa có ký quỹ thì để reserve() trả 8200 với lý do đúng.
+    const fullByBudget =
+      free !== null &&
+      campaign.cashUnitPrice !== null &&
+      free < toCents(campaign.cashUnitPrice);
+    if (fullByCount || fullByBudget) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_FULL,
+        message: fullByCount
+          ? `campaign already has ${taken} of ${campaign.creatorCount} creators`
+          : 'campaign escrow has no free budget for another creator',
+      });
+    }
   }
 
   // Quá hạn thì job sẽ đóng ký quỹ.
