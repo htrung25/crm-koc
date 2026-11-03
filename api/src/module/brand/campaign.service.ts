@@ -16,7 +16,11 @@ import { v7 as uuidv7 } from 'uuid';
 import type { RedisClientType } from 'redis';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import {
+  ECampaignAction,
+  ECampaignActorType,
   ECampaignAssetKind,
+  ECampaignPhase,
+  ECampaignStatus,
   ECategoryPolicy,
   ECompensationType,
   EPricingModel,
@@ -25,7 +29,9 @@ import {
 import { ESocialPlatform } from '../../common/enum/social-platform.enum';
 import { REDIS_CLIENT, redisKeys } from '../../infra/redis/redis.module';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
+import { fromCents, toCents } from '../../common/util/money.util';
 import {
+  ALL_CAMPAIGN_STATUSES,
   CAMPAIGN_CODE_ALPHABET,
   CAMPAIGN_CODE_LENGTH,
   CAMPAIGN_CODE_MAX_ATTEMPTS,
@@ -35,6 +41,8 @@ import {
   CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
   CAMPAIGN_LIST_FIELDS,
   CAMPAIGN_STATUS_LABEL,
+  CAMPAIGN_TRANSITION_ACTIONS,
+  CAMPAIGN_TRANSITIONS,
   CAMPAIGN_WIZARD_STEPS,
   EDITABLE_CAMPAIGN_STATUSES,
   MAX_PRODUCT_IMAGES_FALLBACK,
@@ -47,6 +55,8 @@ import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import { CampaignAsset } from './entities/campaign-asset.entity';
 import { CampaignCategory } from './entities/campaign-category.entity';
+import { CampaignReviewSubmission } from './entities/campaign-review-submission.entity';
+import { Escrow } from '../payment/entities/escrow.entity';
 import { SystemConfigurationService } from '../system-configuration/system-configuration.service';
 import type { DeliverableItemDto } from './dto/sync-deliverables.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
@@ -88,6 +98,10 @@ export class CampaignService {
     @InjectRepository(CampaignCategory)
     private readonly categoryRepository: Repository<CampaignCategory>,
     private readonly configService: SystemConfigurationService,
+    @InjectRepository(Escrow)
+    private readonly escrowRepository: Repository<Escrow>,
+    @InjectRepository(CampaignReviewSubmission)
+    private readonly reviewRepository: Repository<CampaignReviewSubmission>,
   ) {}
 
   async findAll(
@@ -116,10 +130,18 @@ export class CampaignService {
       ESortOrder.ASC,
     );
 
-    return paginate(qb, filters);
+    const page = await paginate(qb, filters);
+    const now = new Date();
+    return {
+      ...page,
+      data: page.data.map((campaign) => ({
+        ...campaign,
+        availableActions: this.availableActions(campaign, now),
+      })),
+    };
   }
 
-  // Mở lại bản nháp: campaign + deliverables + trường dữ liệu còn thiếu.
+  // Mở lại campaign: deliverables, asset, cảnh báo nháp, hành động, giai đoạn, ký quỹ.
   async findDetail(brandId: string, id: string): Promise<CampaignDetail> {
     const campaign = await this.campaignRepository.findOne({
       where: { id, brandId },
@@ -128,11 +150,84 @@ export class CampaignService {
       throw new NotFoundException('campaign does not exist');
     }
 
-    const input = await this.loadValidationInput(campaign);
+    const [input, escrow, latestReview] = await Promise.all([
+      this.loadValidationInput(campaign),
+      this.escrowRepository.findOneBy({ campaignId: id }),
+      this.reviewRepository.findOne({
+        where: { campaignId: id },
+        select: {
+          revisionNumber: true,
+          status: true,
+          decision: true,
+          reasonCode: true,
+          feedbackItems: true,
+          decidedAt: true,
+        },
+        order: { revisionNumber: 'DESC' },
+      }),
+    ]);
     const warnings = EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status)
       ? (await this.validateCampaign(input, 'draft')).warnings
       : [];
-    return { campaign, deliverables: input.deliverables, warnings };
+    const now = new Date();
+    return {
+      campaign,
+      deliverables: input.deliverables,
+      assets: input.assets,
+      warnings,
+      availableActions: this.availableActions(campaign, now),
+      phase: this.phase(campaign, now),
+      escrow: escrow && {
+        held: escrow.heldAmount,
+        reserved: escrow.reservedAmount,
+        free: fromCents(
+          toCents(escrow.heldAmount) - toCents(escrow.reservedAmount),
+        ),
+        closedAt: escrow.closedAt,
+      },
+      latestReview,
+    };
+  }
+
+  // Chỉ là gợi ý cho UI: endpoint vẫn tự kiểm điều kiện của mình.
+  private availableActions(
+    campaign: Pick<Campaign, 'status' | 'applicationDeadline'>,
+    now: Date,
+  ): ECampaignAction[] {
+    const actions = EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status)
+      ? [ECampaignAction.EDIT]
+      : [];
+    const named = CAMPAIGN_TRANSITION_ACTIONS[campaign.status] ?? {};
+    for (const to of ALL_CAMPAIGN_STATUSES) {
+      const action = named[to];
+      const actors = CAMPAIGN_TRANSITIONS[campaign.status][to];
+      if (action && actors?.includes(ECampaignActorType.BRAND)) {
+        actions.push(action);
+      }
+    }
+    if (this.phase(campaign, now) === ECampaignPhase.RECRUITING) {
+      actions.push(ECampaignAction.CLOSE_RECRUITMENT);
+    }
+    return actions;
+  }
+
+  private phase(
+    campaign: Pick<Campaign, 'status' | 'applicationDeadline'>,
+    now: Date,
+  ): ECampaignPhase | null {
+    switch (campaign.status) {
+      case ECampaignStatus.APPROVED:
+        return campaign.applicationDeadline &&
+          campaign.applicationDeadline > now
+          ? ECampaignPhase.RECRUITING
+          : ECampaignPhase.RUNNING;
+      case ECampaignStatus.COMPLETED:
+        return ECampaignPhase.COMPLETED;
+      case ECampaignStatus.CANCELLED:
+        return ECampaignPhase.CANCELLED;
+      default:
+        return null;
+    }
   }
 
   async loadValidationInput(

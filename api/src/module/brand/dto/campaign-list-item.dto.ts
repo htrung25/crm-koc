@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ECampaignAction,
   ECampaignObjective,
   ECampaignStatus,
   ECompensationType,
@@ -43,4 +44,12 @@ export class CampaignListItemDto {
 
   @ApiProperty({ format: 'date-time' })
   updatedAt!: Date;
+
+  @ApiProperty({
+    enum: ECampaignAction,
+    enumName: 'ECampaignAction',
+    isArray: true,
+    description: 'UI hint only; every endpoint re-checks its own rules',
+  })
+  availableActions!: ECampaignAction[];
 }

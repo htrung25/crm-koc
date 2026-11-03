@@ -1,4 +1,5 @@
 import {
+  ECampaignAction,
   ECampaignActorType,
   ECampaignContentType,
   ECampaignStatus,
@@ -234,6 +235,32 @@ export const CAMPAIGN_TRANSITIONS: Record<
   },
   [ECampaignStatus.CANCELLED]: {},
   [ECampaignStatus.COMPLETED]: {},
+};
+
+/** Tên hành động cho cạnh đã có endpoint; cạnh không có tên thì UI không thấy. */
+export const CAMPAIGN_TRANSITION_ACTIONS: Partial<
+  Record<ECampaignStatus, Partial<Record<ECampaignStatus, ECampaignAction>>>
+> = {
+  [ECampaignStatus.DRAFT]: {
+    [ECampaignStatus.PENDING_APPROVAL]: ECampaignAction.SUBMIT,
+    [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
+  },
+  [ECampaignStatus.PENDING_APPROVAL]: {
+    [ECampaignStatus.DRAFT]: ECampaignAction.WITHDRAW,
+    [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
+  },
+  [ECampaignStatus.CHANGES_REQUESTED]: {
+    [ECampaignStatus.PENDING_APPROVAL]: ECampaignAction.SUBMIT,
+    [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
+  },
+  [ECampaignStatus.REJECTED]: {
+    [ECampaignStatus.PENDING_APPROVAL]: ECampaignAction.SUBMIT,
+    [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
+  },
+  [ECampaignStatus.APPROVED]: {
+    [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
+    [ECampaignStatus.COMPLETED]: ECampaignAction.COMPLETE,
+  },
 };
 
 /** Hợp tác còn tiền trong ký quỹ chờ xử lý: chặn campaign COMPLETED. */

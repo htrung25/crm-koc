@@ -1,4 +1,5 @@
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import type { ECampaignAction } from '../../../common/enum/campaign.enum';
 import type { Campaign } from '../entities/campaign.entity';
 import type {
   CAMPAIGN_LIST_FIELDS,
@@ -8,7 +9,7 @@ import type {
 export type CampaignListItem = Pick<
   Campaign,
   (typeof CAMPAIGN_LIST_FIELDS)[number]
->;
+> & { availableActions: ECampaignAction[] };
 export type CampaignSortField = (typeof CAMPAIGN_SORT_FIELDS)[number];
 
 export type {
