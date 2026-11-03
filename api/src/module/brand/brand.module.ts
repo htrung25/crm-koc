@@ -18,6 +18,7 @@ import { CampaignStatusHistory } from './entities/campaign-status-history.entity
 import { KycModule } from '../kyc/kyc.module';
 import { Collaboration } from '../collaboration/entities/collaboration.entity';
 import { PaymentModule } from '../payment/payment.module';
+import { Escrow } from '../payment/entities/escrow.entity';
 import { SystemConfigurationModule } from '../system-configuration/system-configuration.module';
 import { CampaignAssetController } from './campaign-asset.controller';
 import { CampaignAssetService } from './campaign-asset.service';
@@ -35,6 +36,7 @@ import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campai
       CampaignStatusHistory,
       CampaignReviewSubmission,
       Collaboration,
+      Escrow,
     ]),
     SecurityModule,
     KycModule,

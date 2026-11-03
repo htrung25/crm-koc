@@ -62,6 +62,22 @@ export enum EUsageRightsKind {
   PERPETUAL = 'perpetual',
 }
 
+export enum ECampaignAction {
+  EDIT = 1,
+  SUBMIT = 2,
+  WITHDRAW = 3,
+  CANCEL = 4,
+  COMPLETE = 5,
+  CLOSE_RECRUITMENT = 6,
+}
+
+export enum ECampaignPhase {
+  RECRUITING = 1,
+  RUNNING = 2,
+  COMPLETED = 3,
+  CANCELLED = 4,
+}
+
 export enum ECampaignActorType {
   BRAND = 'brand',
   ADMIN = 'admin',

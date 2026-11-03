@@ -6685,6 +6685,18 @@
           7
         ]
       },
+      "ECampaignAction": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "submit",
+          "withdraw",
+          "cancel",
+          "complete",
+          "close-recruitment"
+        ],
+        "description": "UI hint only; every endpoint re-checks its own rules"
+      },
       "CampaignListItemDto": {
         "type": "object",
         "properties": {
@@ -6751,6 +6763,13 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "availableActions": {
+            "type": "array",
+            "description": "UI hint only; every endpoint re-checks its own rules",
+            "items": {
+              "$ref": "#/components/schemas/ECampaignAction"
+            }
           }
         },
         "required": [
@@ -6765,7 +6784,8 @@
           "compensationType",
           "cashBudget",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "availableActions"
         ]
       },
       "UpdateCampaignDto": {
