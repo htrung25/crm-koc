@@ -19,7 +19,6 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
-  ApiConflictResponse,
   ApiConsumes,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -91,9 +90,11 @@ export class AdminProfileController {
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
+  @ApiBadRequestResponse({
+    description:
+      'Malformed body, or email sent: only a super admin can change an admin email',
+  })
   @ApiForbiddenResponse({ description: 'Not an admin, or IP not whitelisted' })
-  @ApiNotFoundResponse({ description: 'Account has no profile yet' })
-  @ApiConflictResponse({ description: 'Email already taken' })
   async updateMe(
     @Request() request: { user: AuthenticatedAccount },
     @Body() dto: UpdateAdminProfileDto,

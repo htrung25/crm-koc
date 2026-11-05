@@ -1,19 +1,11 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { AuthEntity } from '../auth/entities/auth.entity';
-import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { inspectFile } from '../../common/util/file-inspect.util';
 import { definedOnly } from '../../common/util/object.util';
 import { AdminUser } from './entities/admin-user.entity';
 import { UpdateAdminProfileDto } from './dto/update-admin-profile.dto';
 import { AdminProfileResponseDto } from './dto/admin-profile-response.dto';
-import { AccountCacheService } from '../../security/account-cache.service';
 import {
   StorageService,
   StorageStreamResult,
@@ -28,9 +20,6 @@ export class AdminProfileService {
   constructor(
     @InjectRepository(AdminUser)
     private readonly adminRepository: Repository<AdminUser>,
-    @InjectRepository(AuthEntity)
-    private readonly authRepository: Repository<AuthEntity>,
-    private readonly accountCache: AccountCacheService,
     private readonly storageService: StorageService,
   ) {}
 
@@ -68,36 +57,11 @@ export class AdminProfileService {
     accountId: string,
     dto: UpdateAdminProfileDto,
   ): Promise<AdminProfileResponseDto> {
-    const profile = await this.adminRepository.findOneBy({ accountId });
-    if (!profile) {
-      throw new NotFoundException('profile not found');
-    }
-
-    const { email: _email, ...fields } = dto;
-    const patch: Partial<AdminUser> = definedOnly(fields);
+    // Chỉ ghi admin_users: email không nằm trong DTO nên accounts không đổi.
+    const profile = await this.adminRepository.findOneByOrFail({ accountId });
+    const patch: Partial<AdminUser> = definedOnly(dto);
     Object.assign(profile, patch);
-
-    let emailChanged = false;
-    try {
-      if (dto.email !== undefined) {
-        const email = dto.email.trim().toLowerCase();
-        emailChanged = profile.email !== email;
-        profile.email = email;
-        // accounts mới là nguồn gốc của email (UNIQUE nằm ở bảng đó).
-        await this.authRepository.update({ id: accountId }, { email });
-      }
-
-      await this.adminRepository.save(profile);
-    } catch (error) {
-      if (uniqueViolationOf(error) !== null) {
-        throw new ConflictException('email already exists');
-      }
-      throw error;
-    }
-
-    if (emailChanged) {
-      await this.accountCache.invalidate(accountId);
-    }
+    await this.adminRepository.save(profile);
 
     return this.adminRepository.findOneOrFail({
       where: { accountId },
@@ -119,20 +83,13 @@ export class AdminProfileService {
 
     await this.storageService.put(key, buffer, mimeType);
 
-    const profile = await this.adminRepository.findOneBy({ accountId });
-    if (!profile) {
-      throw new NotFoundException('profile not found');
-    }
+    const profile = await this.adminRepository.findOneByOrFail({ accountId });
 
     // Dọn dẹp avatar cũ trên R2 nếu là ảnh trước đó tải lên
-    if (profile.avatarUrl) {
-      const match = profile.avatarUrl.match(/key=([^&]+)/);
-      if (match && match[1]) {
-        const oldKey = decodeURIComponent(match[1]);
-        if (oldKey.startsWith('avatars/admin/')) {
-          await this.storageService.remove(oldKey).catch(() => null);
-        }
-      }
+    const match = profile.avatarUrl?.match(/key=([^&]+)/);
+    const oldKey = match && decodeURIComponent(match[1]);
+    if (oldKey?.startsWith('avatars/admin/')) {
+      await this.storageService.remove(oldKey).catch(() => null);
     }
 
     const avatarUrl = `/api/admin/profile/avatar?key=${encodeURIComponent(key)}`;

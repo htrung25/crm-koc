@@ -739,7 +739,7 @@
             "description": "Token is missing, invalid or expired"
           },
           "403": {
-            "description": "Requires admin role"
+            "description": "Requires super admin role, or IP not whitelisted"
           },
           "404": {
             "description": "Account not found"
@@ -750,7 +750,7 @@
             "access-token": []
           }
         ],
-        "summary": "Change account status; banning takes effect immediately",
+        "summary": "Change account status; banning takes effect immediately. Super admin only",
         "tags": [
           "Admin"
         ]
@@ -815,17 +815,14 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed body, or email sent: only a super admin can change an admin email"
+          },
           "401": {
             "description": "Token is missing, invalid or expired"
           },
           "403": {
             "description": "Not an admin, or IP not whitelisted"
-          },
-          "404": {
-            "description": "Account has no profile yet"
-          },
-          "409": {
-            "description": "Email already taken"
           }
         },
         "security": [
@@ -6365,11 +6362,6 @@
             "type": "object",
             "example": "John Doe",
             "maxLength": 255
-          },
-          "email": {
-            "type": "string",
-            "example": "admin@gmail.com",
-            "format": "email"
           },
           "avatarUrl": {
             "type": "object",
