@@ -51,6 +51,11 @@ import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
 import { CreateCollaborationDto } from './dto/create-collaboration.dto';
 import { assertSortField } from './util/collaboration.util';
 import { Collaboration } from './entities/collaboration.entity';
+import { CampaignApplication } from './entities/campaign-application.entity';
+import {
+  ECampaignApplicationRejectReason,
+  ECampaignApplicationStatus,
+} from '../../common/enum/campaign-application.enum';
 import type { CollaborationActor } from './types/collaboration.types';
 import { CollaborationListItem } from './types/collaboration.types';
 
@@ -70,6 +75,8 @@ export class CollaborationService {
     private readonly brandProfileService: BrandProfileService,
     private readonly creatorProfileService: CreatorProfileService,
     private readonly escrowService: EscrowService,
+    @InjectRepository(CampaignApplication)
+    private readonly applicationRepository: Repository<CampaignApplication>,
   ) {}
 
   @Transactional()
@@ -157,6 +164,7 @@ export class CollaborationService {
 
     try {
       const saved = await this.collaborationRepository.save(collaboration);
+      await this.rejectApplicationsIfFull(campaign);
       return { ...saved, warnings };
     } catch (error) {
       const constraint = uniqueViolationOf(error);
@@ -173,7 +181,7 @@ export class CollaborationService {
   }
 
   /*Chỉ campaign ĐÃ DUYỆT mới gắn hợp tác được*/
-  private assertCampaignApproved(campaign: Campaign): void {
+  assertCampaignApproved(campaign: Campaign): void {
     if (campaign.status === ECampaignStatus.APPROVED) {
       return;
     }
@@ -184,33 +192,54 @@ export class CollaborationService {
     });
   }
 
-  private async assertSlotAvailable(campaign: Campaign): Promise<void> {
+  async assertSlotAvailable(campaign: Campaign): Promise<void> {
+    const reason = await this.fullReason(campaign);
+    if (reason) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_FULL,
+        message: reason,
+      });
+    }
+  }
+
+  // Vừa đủ suất thì từ chối mọi hồ sơ còn chờ.
+  async rejectApplicationsIfFull(campaign: Campaign): Promise<void> {
+    if (!(await this.fullReason(campaign))) return;
+    await this.applicationRepository.update(
+      { campaignId: campaign.id, status: ECampaignApplicationStatus.PENDING },
+      {
+        status: ECampaignApplicationStatus.REJECTED,
+        rejectReason: ECampaignApplicationRejectReason.CAMPAIGN_FULL,
+        decidedAt: new Date(),
+      },
+    );
+  }
+
+  // null = còn suất. Suất = collab không CANCELLED; hồ sơ ứng tuyển chưa duyệt không tính.
+  private async fullReason(campaign: Campaign): Promise<string | null> {
     const taken = await this.collaborationRepository.count({
       where: {
         campaignId: campaign.id,
         status: Not(ECollaborationStatus.CANCELLED),
       },
     });
-    const free = await this.escrowService.freeCents(campaign.id);
-    const fullByCount =
-      campaign.creatorCount !== null && taken >= campaign.creatorCount;
+    if (campaign.creatorCount !== null && taken >= campaign.creatorCount) {
+      return `campaign already has ${taken} of ${campaign.creatorCount} creators`;
+    }
     // Chưa có ký quỹ thì để reserve() trả 8200 với lý do đúng.
-    const fullByBudget =
+    const free = await this.escrowService.freeCents(campaign.id);
+    if (
       free !== null &&
       campaign.cashUnitPrice !== null &&
-      free < toCents(campaign.cashUnitPrice);
-    if (fullByCount || fullByBudget) {
-      throw new UnprocessableEntityException({
-        businessCode: EBusinessCode.CAMPAIGN_FULL,
-        message: fullByCount
-          ? `campaign already has ${taken} of ${campaign.creatorCount} creators`
-          : 'campaign escrow has no free budget for another creator',
-      });
+      free < toCents(campaign.cashUnitPrice)
+    ) {
+      return 'campaign escrow has no free budget for another creator';
     }
+    return null;
   }
 
   // Quá hạn thì job sẽ đóng ký quỹ.
-  private assertBeforeDeadline(campaign: Campaign): void {
+  assertBeforeDeadline(campaign: Campaign): void {
     if (
       campaign.applicationDeadline &&
       campaign.applicationDeadline.getTime() <= Date.now()
@@ -252,7 +281,7 @@ export class CollaborationService {
     }
   }
 
-  private async creatorCriteriaWarnings(
+  async creatorCriteriaWarnings(
     campaign: Campaign,
     creatorId: string,
   ): Promise<CampaignIssue[]> {

@@ -54,6 +54,10 @@ export enum EBusinessCode {
   CAMPAIGN_DEADLINE_PASSED = 7015,
   /** Đủ suất: chạm creatorCount, hoặc ký quỹ trống không còn đủ một suất giá gốc. */
   CAMPAIGN_FULL = 7016,
+  /** Chưa tới recruiting_start_at: chưa nhận hồ sơ ứng tuyển. */
+  CAMPAIGN_RECRUITING_NOT_STARTED = 7017,
+  /** Creator không đạt tiêu chí của campaign (nền tảng, follower, engagement). */
+  CREATOR_CRITERIA_NOT_MET = 7018,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

@@ -25,6 +25,7 @@ import { CampaignDeliverable } from '../../module/brand/entities/campaign-delive
 import { CampaignAsset } from '../../module/brand/entities/campaign-asset.entity';
 import { CampaignStatusHistory } from '../../module/brand/entities/campaign-status-history.entity';
 import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-review-submission.entity';
+import { CampaignApplication } from '../../module/collaboration/entities/campaign-application.entity';
 
 /**
  * DataSource dành riêng cho TypeORM CLI (migration:run / migration:revert).
@@ -58,6 +59,7 @@ const entities = [
   CampaignAsset,
   CampaignStatusHistory,
   CampaignReviewSubmission,
+  CampaignApplication,
 ];
 
 // Chạy qua ts-node thì đọc migration .ts, chạy từ dist thì đọc .js đã build.

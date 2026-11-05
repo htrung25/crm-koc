@@ -12,6 +12,11 @@ import { Collaboration } from './entities/collaboration.entity';
 import { CollaborationService } from './collaboration.service';
 import { BrandCollaborationController } from './brand-collaboration.controller';
 import { CreatorCollaborationController } from './creator-collaboration.controller';
+import { CampaignDeliverable } from '../brand/entities/campaign-deliverable.entity';
+import { CampaignApplication } from './entities/campaign-application.entity';
+import { CampaignApplicationService } from './campaign-application.service';
+import { CreatorCampaignController } from './creator-campaign.controller';
+import { BrandCampaignApplicationController } from './brand-campaign-application.controller';
 
 @Module({
   imports: [
@@ -19,6 +24,8 @@ import { CreatorCollaborationController } from './creator-collaboration.controll
       Collaboration,
       AuthEntity,
       Campaign,
+      CampaignDeliverable,
+      CampaignApplication,
       SocialAccount,
     ]),
     SecurityModule,
@@ -27,8 +34,13 @@ import { CreatorCollaborationController } from './creator-collaboration.controll
     SystemConfigurationModule,
     PaymentModule,
   ],
-  controllers: [BrandCollaborationController, CreatorCollaborationController],
-  providers: [CollaborationService],
+  controllers: [
+    BrandCollaborationController,
+    CreatorCollaborationController,
+    CreatorCampaignController,
+    BrandCampaignApplicationController,
+  ],
+  providers: [CollaborationService, CampaignApplicationService],
   exports: [CollaborationService],
 })
 export class CollaborationModule {}
