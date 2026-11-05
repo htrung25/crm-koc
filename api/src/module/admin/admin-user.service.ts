@@ -1,7 +1,9 @@
 import { validateListQuery } from '../../common/util/list-query.util';
-import { applyAccountListFilters } from './util/account-list.util';
 import {
-  BadRequestException,
+  findAccountOfRole,
+  listAccountsOfRole,
+} from './util/account-list.util';
+import {
   ConflictException,
   Injectable,
   Logger,
@@ -10,10 +12,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ERole } from '../../common/enum/roles.enum';
-import { ESortField } from '../../common/enum/sort-fields.enum';
 import { EAccountStatus } from '../../common/enum/account-statuses.enum';
-import { ESortOrder } from '../../common/enum/sort-fields.enum';
-import { PaginatedResult, paginate } from '../../common/util/pagination.util';
+import { PaginatedResult } from '../../common/util/pagination.util';
 import { AccountCacheService } from '../../security/account-cache.service';
 import { AuthEntity } from '../auth/entities/auth.entity';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
@@ -33,6 +33,7 @@ import {
 import { AuditLogService } from './audit-log.service';
 
 import type { AdminListRow } from './interfaces/admin.interfaces';
+import type { AdminDetail } from './types/admin.types';
 
 @Injectable()
 export class AdminService {
@@ -52,22 +53,11 @@ export class AdminService {
 
   async findAll(query: AdminFilterDto): Promise<PaginatedResult<AdminListRow>> {
     query = validateListQuery(AdminFilterDto, query);
-    const sortBy =
-      query.sortBy === undefined ? ESortField.CREATED_AT : query.sortBy;
-    const sortOrder =
-      query.sortOrder === undefined ? ESortOrder.DESC : query.sortOrder;
-
-    const qb = this.authRepository
-      .createQueryBuilder('account')
-      .where('account.accountRole = :role', { role: ERole.ADMIN });
-
-    applyAccountListFilters(qb, query);
-
-    qb.orderBy(`account.${sortBy}`, sortOrder);
-    // khoá thứ tự bằng id để phân trang ổn định khi nhiều dòng trùng giá trị sort
-    qb.addOrderBy('account.id', ESortOrder.ASC);
-
-    const page = await paginate(qb, query);
+    const page = await listAccountsOfRole(
+      this.authRepository,
+      ERole.ADMIN,
+      query,
+    );
 
     // Một truy vấn cho cả trang thay vì đọc từng dòng => tránh N+1.
     const securityInfo = await this.ipWhitelistService.getManyByAdminIds(
@@ -121,9 +111,7 @@ export class AdminService {
     return result;
   }
 
-  /**
-   * Cắt quyền truy cập của một account về BANNED.
-   */
+  // Cắt quyền truy cập của một account về BANNED.
   private async revokeAccess(
     accountId: string,
     status?: EAccountStatus,
@@ -142,11 +130,7 @@ export class AdminService {
     await this.accountCache.invalidate(accountId);
   }
 
-  async findAdminById(
-    id: string,
-  ): Promise<
-    AuthenticatedAccount & { ipWhitelist: string | null; adminRole: EAdminRole }
-  > {
+  async findAdminById(id: string): Promise<AdminDetail> {
     const account = await this.requireAdmin(id);
     // MỘT truy vấn admin_users duy nhất lấy cả adminRole lẫn whitelist.
     // Không có dòng => admin thường, KHÔNG giới hạn IP (không phải 404):
@@ -160,9 +144,7 @@ export class AdminService {
     id: string,
     dto: UpdateAdminUserDto,
     caller: { accountId: string; clientIp: string },
-  ): Promise<
-    AuthenticatedAccount & { ipWhitelist: string | null; adminRole: EAdminRole }
-  > {
+  ): Promise<AdminDetail> {
     let account = await this.requireAdmin(id);
     account = await this.applyAccountFields(account, dto);
 
@@ -206,12 +188,7 @@ export class AdminService {
     return result;
   }
 
-  /** Xoá account gốc; FK CASCADE tự xoá dòng tương ứng trong admin_users. */
-  async deleteAdminById(
-    id: string,
-  ): Promise<
-    AuthenticatedAccount & { ipWhitelist: string | null; adminRole: EAdminRole }
-  > {
+  async deleteAdminById(id: string): Promise<AdminDetail> {
     const response = await this.findAdminById(id);
     await this.authRepository.delete(id);
     await this.revokeAccess(id);
@@ -232,22 +209,13 @@ export class AdminService {
     dto: UpdateAdminUserDto,
   ): Promise<AuthEntity> {
     // undefined = client không gửi => giữ nguyên. null = chủ động xoá.
+    // status đã qua @IsEnum của DTO.
     let touched = false;
-    if (dto.name !== undefined) {
-      account.name = dto.name;
-      touched = true;
-    }
-    if (dto.phone !== undefined) {
-      account.phone = dto.phone;
-      touched = true;
-    }
-    if (dto.statusReason !== undefined) {
-      account.statusReason = dto.statusReason;
-      touched = true;
-    }
-    if (dto.status !== undefined) {
-      account.status = assertNumericEnum(EAccountStatus, dto.status, 'status');
-      touched = true;
+    for (const key of ['name', 'phone', 'statusReason', 'status'] as const) {
+      if (dto[key] !== undefined) {
+        Object.assign(account, { [key]: dto[key] });
+        touched = true;
+      }
     }
 
     const email =
@@ -278,23 +246,13 @@ export class AdminService {
       throw error;
     }
 
-    // Cache giữ nguyên cả AuthenticatedAccount, nên đổi bất kỳ cột nào cũng
-    // phải xoá — không riêng status. Bỏ qua thì ban/đổi email không có hiệu
-    // lực cho tới khi cache tự hết hạn.
     await this.revokeAccess(account.id, account.status);
     return saved;
   }
 
   /** Tài khoản phải tồn tại VÀ là admin: chỉ admin mới có dòng admin_users. */
-  private async requireAdmin(id: string): Promise<AuthEntity> {
-    const account = await this.authRepository.findOneBy({ id });
-    if (!account) {
-      throw new NotFoundException('account not found');
-    }
-    if (account.accountRole !== ERole.ADMIN) {
-      throw new BadRequestException('account is not an admin');
-    }
-    return account;
+  private requireAdmin(id: string): Promise<AuthEntity> {
+    return findAccountOfRole(this.authRepository, id, ERole.ADMIN);
   }
 
   /** Danh sách rỗng trả về null, đúng ngữ nghĩa "không giới hạn IP". */

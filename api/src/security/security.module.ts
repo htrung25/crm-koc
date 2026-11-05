@@ -12,10 +12,12 @@ import { TokenBlacklistService } from './token-blacklist.service';
 import { StorageService } from '../infra/storage/storage.service';
 import { StorageLedgerService } from '../infra/storage/storage-ledger.service';
 import { StorageObject } from '../common/entities/storage-object.entity';
+import { AuthEntity } from '../module/auth/entities/auth.entity';
+import { PasswordService } from './password.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SessionEvent, StorageObject]),
+    TypeOrmModule.forFeature([SessionEvent, StorageObject, AuthEntity]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
@@ -40,8 +42,10 @@ import { StorageObject } from '../common/entities/storage-object.entity';
     JwtAuthService,
     StorageService,
     StorageLedgerService,
+    PasswordService,
   ],
   exports: [
+    PasswordService,
     AccountCacheService,
     TokenBlacklistService,
     SessionEventService,

@@ -1,10 +1,8 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,11 +11,8 @@ import {
   isForeignKeyViolation,
   uniqueViolationOf,
 } from '../../common/util/pg-error.util';
-import { BCRYPT_ROUNDS } from '../../common/util/account.util';
-import { ChangePasswordDto } from '../../common/dto/change-password.dto';
 import { AccountCacheService } from '../../security/account-cache.service';
 import { SessionService } from '../../security/session.service';
-import * as bcrypt from 'bcrypt';
 import { BrandProfile } from './entities/brand-profile.entity';
 import { UpdateBrandProfileDto } from './dto/update-brand-profile.dto';
 import { BrandProfileResponseDto } from './dto/brand-profile-response.dto';
@@ -116,52 +111,6 @@ export class BrandProfileService {
       }
       throw error;
     }
-  }
-
-  async changePassword(
-    accountId: string,
-    dto: ChangePasswordDto,
-    currentSessionId?: string,
-  ): Promise<{ message: string }> {
-    const { oldPassword, newPassword } = dto;
-
-    // password khai select: false nên phải chỉ định tường minh.
-    const account = await this.authRepository.findOne({
-      where: { id: accountId },
-      select: { id: true, password: true },
-    });
-    if (!account) {
-      throw new NotFoundException('account not found');
-    }
-
-    // Tài khoản chỉ đăng nhập bằng Google thì chưa có mật khẩu để đối chiếu.
-    if (account.password === null) {
-      throw new BadRequestException('account has no password set');
-    }
-
-    // 401 chứ không phải 404: tài khoản có tồn tại, chỉ là xác thực lại sai.
-    if (!(await bcrypt.compare(oldPassword, account.password))) {
-      throw new UnauthorizedException('current password is incorrect');
-    }
-    if (await bcrypt.compare(newPassword, account.password)) {
-      throw new BadRequestException(
-        'new password must differ from the current one',
-      );
-    }
-
-    await this.authRepository.update(accountId, {
-      password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
-    });
-
-    const revoked = await this.sessionService.deleteAllByAccount(
-      accountId,
-      currentSessionId,
-    );
-    this.logger.warn(
-      `Brand ${accountId} đổi mật khẩu, huỷ ${revoked} phiên khác`,
-    );
-
-    return { message: 'Password changed successfully.' };
   }
 
   /** Xoá tài khoản gốc; FK CASCADE tự dọn brand_profiles. */

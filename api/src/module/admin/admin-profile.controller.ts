@@ -45,6 +45,7 @@ import { Roles } from '../../security/roles.decorator';
 import { ERole } from '../../common/enum/roles.enum';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { AdminProfileService } from './admin-profile.service';
+import { PasswordService } from '../../security/password.service';
 import { UpdateAdminProfileDto } from './dto/update-admin-profile.dto';
 import { AdminProfileResponseDto } from './dto/admin-profile-response.dto';
 import { ChangePasswordDto } from '../../common/dto/change-password.dto';
@@ -61,7 +62,10 @@ import type { RequestWithToken } from '../../passport/jwt.strategy';
 @UseGuards(JwtAuthGuard, RolesGuard, IpWhitelistGuard)
 @Controller('admin/profile')
 export class AdminProfileController {
-  constructor(private readonly profileService: AdminProfileService) {}
+  constructor(
+    private readonly profileService: AdminProfileService,
+    private readonly passwordService: PasswordService,
+  ) {}
 
   @Get('/me')
   @ApiOperation({ summary: 'Your own admin profile' })
@@ -181,7 +185,7 @@ export class AdminProfileController {
   ): Promise<{ message: string }> {
     // session_id lấy từ token đã xác thực, không nhận từ body: để client tự
     // khai thì kẻ tấn công giữ được phiên của mình khi đổi mật khẩu nạn nhân.
-    return this.profileService.changePassword(
+    return this.passwordService.change(
       request.user.id,
       dto,
       request.tokenPayload?.session_id,

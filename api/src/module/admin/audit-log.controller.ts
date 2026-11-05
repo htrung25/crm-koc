@@ -34,8 +34,6 @@ export class AuditLogController {
     description: 'Requires a whitelisted super-admin account',
   })
   async findAll(@Query() query: AuditLogFilterDto) {
-    return query.search?.trim()
-      ? this.auditLogService.search(query)
-      : this.auditLogService.findAll(query);
+    return this.auditLogService.findAll(query);
   }
 }

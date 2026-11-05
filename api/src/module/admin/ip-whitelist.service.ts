@@ -62,31 +62,6 @@ export class IpWhitelistService {
     }
   }
 
-  private validateEntry(entry: string): void {
-    this.assertShape(entry);
-
-    try {
-      new Netmask(entry);
-    } catch {
-      if (this.isCidr(entry)) {
-        throw new HttpException(
-          {
-            message: 'Invalid CIDR format.',
-            businessCode: EBusinessCode.INVALID_CIDR_FORMAT,
-          },
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      throw new HttpException(
-        {
-          message: 'Invalid IP address format.',
-          businessCode: EBusinessCode.INVALID_IP_FORMAT,
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-  }
-
   /** IPv6 loopback và dạng IPv4-mapped đều quy về IPv4 để so với CIDR. */
   private normalizeIp(sourceIp: string): string {
     if (sourceIp === '::1') return '127.0.0.1';
@@ -177,20 +152,16 @@ export class IpWhitelistService {
   ): Promise<{ adminRole: EAdminRole; entries: string[] }> {
     const user = await this.getUser(adminId);
 
-    const seen = new Set<string>();
-    const normalized: string[] = [];
-
-    for (const entry of this.parseList(raw)) {
-      this.validateEntry(entry);
-
-      // Dedupe SAU khi chuẩn hoá: '10.0.0.5/24' và '10.0.0.7/24' là cùng một
-      // dải, để cả hai vào danh sách là thừa và gây hiểu nhầm.
-      const value = this.normalizeEntry(entry);
-      if (seen.has(value)) continue;
-
-      seen.add(value);
-      normalized.push(value);
-    }
+    // assertShape đã chặn octet > 255 và prefix > 32 nên Netmask không ném.
+    // Dedupe SAU khi chuẩn hoá: '10.0.0.5/24' và '10.0.0.7/24' là cùng một dải.
+    const normalized = [
+      ...new Set(
+        this.parseList(raw).map((entry) => {
+          this.assertShape(entry);
+          return this.normalizeEntry(entry);
+        }),
+      ),
+    ];
 
     if (reachableFrom !== undefined) {
       this.assertReachable(normalized, reachableFrom);
@@ -203,13 +174,9 @@ export class IpWhitelistService {
     return { adminRole: user.adminRole, entries: normalized };
   }
 
+  // Không có dòng admin_users thì entries rỗng => không giới hạn.
   async isIpAllowed(adminId: string, sourceIp: string): Promise<boolean> {
-    const user = await this.adminUserRepo.findOne({
-      where: { accountId: adminId },
-    });
-    // Không có dòng admin_users nghĩa là chưa cấu hình gì => không giới hạn.
-    if (!user) return true;
-
-    return this.listAllows(this.parseList(user.ipWhitelist), sourceIp);
+    const { entries } = await this.getSecurityInfo(adminId);
+    return this.listAllows(entries, sourceIp);
   }
 }

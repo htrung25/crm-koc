@@ -1,5 +1,7 @@
 import { AuditLog } from '../entities/audit-log.entity';
 import { AuthEntity } from '../../auth/entities/auth.entity';
+import type { AuthenticatedAccount } from '../../auth/types/authenticated.types';
+import type { EAdminRole } from '../constants/admin-roles.enum';
 import {
   ACCOUNT_SORT_FIELDS,
   BRAND_DETAIL_COLUMNS,
@@ -9,6 +11,11 @@ import {
 } from '../constants/user-list.constants';
 
 export type AccountSortField = (typeof ACCOUNT_SORT_FIELDS)[number];
+
+export type AdminDetail = AuthenticatedAccount & {
+  ipWhitelist: string | null;
+  adminRole: EAdminRole;
+};
 
 export type BrandListItem = Pick<
   AuthEntity,
