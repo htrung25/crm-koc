@@ -1,0 +1,129 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ERole } from '../../common/enum/roles.enum';
+import { JwtAuthGuard } from '../../security/jwt-auth.guard';
+import { Roles } from '../../security/roles.decorator';
+import { RolesGuard } from '../../security/roles.guard';
+import { AuthenticatedAccount } from '../auth/types/authenticated.types';
+import { CampaignApplicationService } from './campaign-application.service';
+import { ApplyCampaignDto } from './dto/apply-campaign.dto';
+import {
+  CampaignApplicationDto,
+  OpenCampaignItemDto,
+} from './dto/campaign-application.dto';
+import { CampaignApplicationFilterDto } from './dto/campaign-application-filter.dto';
+
+@ApiTags('Campaign Application')
+@ApiBearerAuth('access-token')
+@Roles(ERole.CREATOR)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('creator')
+export class CreatorCampaignController {
+  constructor(
+    private readonly applicationService: CampaignApplicationService,
+  ) {}
+
+  @Get('campaigns')
+  @ApiOperation({
+    summary: 'Campaigns open for applications',
+    description:
+      'APPROVED and recruitingStartAt <= now < applicationDeadline, closing soonest first. ' +
+      'Full campaigns are listed with slots.remaining = 0.',
+  })
+  @ApiFilterResponse(OpenCampaignItemDto)
+  @ApiUnauthorizedResponse({
+    description: 'Token is missing, invalid or expired',
+  })
+  @ApiForbiddenResponse({ description: 'Not a creator account' })
+  async findOpenCampaigns(@Query() query: PaginationDto) {
+    return this.applicationService.findOpenCampaigns(query);
+  }
+
+  @Get('campaigns/:id')
+  @ApiOperation({
+    summary: 'Campaign brief with slots and your latest application',
+    description:
+      'Reload this before opening the application form: slots.remaining = 0 means full.',
+  })
+  @ApiOkResponse({
+    description: '{ campaign, deliverables, slots, myApplication }',
+  })
+  @ApiNotFoundResponse({
+    description: 'Campaign does not exist or is not approved',
+  })
+  async findOpenCampaign(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.applicationService.findOpenCampaign(request.user.id, id);
+  }
+
+  @Post('campaigns/:id/applications')
+  @ApiOperation({ summary: 'Apply to a campaign' })
+  @ApiCreatedResponse({ type: CampaignApplicationDto })
+  @ApiNotFoundResponse({ description: 'Campaign or creator profile not found' })
+  @ApiConflictResponse({
+    description:
+      'You already have a pending application or an open collaboration in this campaign',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Recruiting not started (7017), deadline passed (7015), campaign full (7016), ' +
+      'or you do not meet its criteria (7018, errors[] lists why)',
+  })
+  async apply(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ApplyCampaignDto,
+  ) {
+    return this.applicationService.apply(request.user.id, id, dto);
+  }
+
+  @Get('applications')
+  @ApiOperation({ summary: 'Your applications, newest first' })
+  @ApiFilterResponse(CampaignApplicationDto)
+  async findMine(
+    @Request() request: { user: AuthenticatedAccount },
+    @Query() query: CampaignApplicationFilterDto,
+  ) {
+    return this.applicationService.findMine(request.user.id, query);
+  }
+
+  @Post('applications/:id/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Withdraw a pending application' })
+  @ApiOkResponse({ type: CampaignApplicationDto })
+  @ApiNotFoundResponse({ description: 'Application not found, or not yours' })
+  @ApiConflictResponse({ description: 'Application is no longer pending' })
+  async withdraw(
+    @Request() request: { user: AuthenticatedAccount },
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.applicationService.withdraw(request.user.id, id);
+  }
+}

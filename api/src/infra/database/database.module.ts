@@ -29,6 +29,7 @@ import { CampaignDeliverable } from '../../module/brand/entities/campaign-delive
 import { CampaignAsset } from '../../module/brand/entities/campaign-asset.entity';
 import { CampaignStatusHistory } from '../../module/brand/entities/campaign-status-history.entity';
 import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-review-submission.entity';
+import { CampaignApplication } from '../../module/collaboration/entities/campaign-application.entity';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-r
               CampaignAsset,
               CampaignStatusHistory,
               CampaignReviewSubmission,
+              CampaignApplication,
             ],
             migrations: migrationGlobals,
             migrationsRun: false,
@@ -121,6 +123,7 @@ import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-r
             CampaignAsset,
             CampaignStatusHistory,
             CampaignReviewSubmission,
+            CampaignApplication,
           ],
           migrations: migrationGlobals,
           migrationsRun: false,

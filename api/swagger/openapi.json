@@ -5151,6 +5151,462 @@
         ]
       }
     },
+    "/creator/campaigns": {
+      "get": {
+        "description": "APPROVED and recruitingStartAt <= now < applicationDeadline, closing soonest first. Full campaigns are listed with slots.remaining = 0.",
+        "operationId": "CreatorCampaignController_findOpenCampaigns",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/OpenCampaignItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator account"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Campaigns open for applications",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/campaigns/{id}": {
+      "get": {
+        "description": "Reload this before opening the application form: slots.remaining = 0 means full.",
+        "operationId": "CreatorCampaignController_findOpenCampaign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ campaign, deliverables, slots, myApplication }"
+          },
+          "404": {
+            "description": "Campaign does not exist or is not approved"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Campaign brief with slots and your latest application",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/campaigns/{id}/applications": {
+      "post": {
+        "operationId": "CreatorCampaignController_apply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyCampaignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignApplicationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Campaign or creator profile not found"
+          },
+          "409": {
+            "description": "You already have a pending application or an open collaboration in this campaign"
+          },
+          "422": {
+            "description": "Recruiting not started (7017), deadline passed (7015), campaign full (7016), or you do not meet its criteria (7018, errors[] lists why)"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Apply to a campaign",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/applications": {
+      "get": {
+        "operationId": "CreatorCampaignController_findMine",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ECampaignApplicationStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignApplicationDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Your applications, newest first",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/applications/{id}/withdraw": {
+      "post": {
+        "operationId": "CreatorCampaignController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignApplicationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Application not found, or not yours"
+          },
+          "409": {
+            "description": "Application is no longer pending"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Withdraw a pending application",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/brand/campaigns/{id}/applications": {
+      "get": {
+        "operationId": "BrandCampaignApplicationController_findForCampaign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ECampaignApplicationStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CampaignApplicationDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a brand account"
+          },
+          "404": {
+            "description": "Campaign does not exist, or not yours"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Applications to your campaign, oldest first",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/brand/applications/{id}/approve": {
+      "post": {
+        "description": "Creates an ACTIVE collaboration at cashUnitPrice and reserves it in escrow. If this fills the campaign, every other pending application is rejected.",
+        "operationId": "BrandCampaignApplicationController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Creator account is not active"
+          },
+          "404": {
+            "description": "Application not found, or not yours"
+          },
+          "409": {
+            "description": "Application is no longer pending, or the creator already has an open collaboration here"
+          },
+          "422": {
+            "description": "Campaign not approved (7001), deadline passed (7015), full (7016), or escrow missing (8200)"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Approve an application",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/brand/applications/{id}/reject": {
+      "post": {
+        "operationId": "BrandCampaignApplicationController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignApplicationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Application not found, or not yours"
+          },
+          "409": {
+            "description": "Application is no longer pending"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Reject a pending application",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthController_liveness",
@@ -6686,14 +7142,14 @@
         ]
       },
       "ECampaignAction": {
-        "type": "string",
+        "type": "number",
         "enum": [
-          "edit",
-          "submit",
-          "withdraw",
-          "cancel",
-          "complete",
-          "close-recruitment"
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
         ],
         "description": "UI hint only; every endpoint re-checks its own rules"
       },
@@ -7930,6 +8386,213 @@
         },
         "required": [
           "price"
+        ]
+      },
+      "CampaignSlotsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 3,
+            "description": "creator_count"
+          },
+          "taken": {
+            "type": "number",
+            "example": 2,
+            "description": "Collab không CANCELLED (lời mời đang chờ + hồ sơ đã duyệt)"
+          },
+          "remaining": {
+            "type": "number",
+            "example": 1,
+            "description": "0 thì FE chặn vào trang nộp hồ sơ; đã tính cả ký quỹ trống"
+          }
+        },
+        "required": [
+          "total",
+          "taken",
+          "remaining"
+        ]
+      },
+      "OpenCampaignItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "CMP-9KN0CYKR"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "objective": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "awareness",
+              "engagement",
+              "traffic",
+              "sales"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "creatorCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "creatorPlatforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook"
+              ]
+            }
+          },
+          "recruitingStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "applicationDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "cash",
+              "hybrid"
+            ]
+          },
+          "cashUnitPrice": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000000"
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slots": {
+            "$ref": "#/components/schemas/CampaignSlotsDto"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "objective",
+          "categoryId",
+          "creatorCount",
+          "creatorPlatforms",
+          "recruitingStartAt",
+          "applicationDeadline",
+          "compensationType",
+          "cashUnitPrice",
+          "brandName",
+          "slots"
+        ]
+      },
+      "ApplyCampaignDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Lời giới thiệu gửi brand"
+          }
+        }
+      },
+      "ECampaignApplicationStatus": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "ECampaignApplicationRejectReason": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3
+        ]
+      },
+      "CampaignApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "creatorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignApplicationStatus"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignApplicationRejectReason"
+              }
+            ]
+          },
+          "collaborationId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Collab ACTIVE tạo ra khi brand duyệt"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "campaignId",
+          "creatorId",
+          "status",
+          "message",
+          "rejectReason",
+          "collaborationId",
+          "decidedAt",
+          "createdAt"
         ]
       }
     }

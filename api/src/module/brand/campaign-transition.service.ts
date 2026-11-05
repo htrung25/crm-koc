@@ -35,6 +35,11 @@ import type {
 } from './types/campaign.types';
 import { Collaboration } from '../collaboration/entities/collaboration.entity';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
+import { CampaignApplication } from '../collaboration/entities/campaign-application.entity';
+import {
+  ECampaignApplicationRejectReason,
+  ECampaignApplicationStatus,
+} from '../../common/enum/campaign-application.enum';
 
 @Injectable()
 export class CampaignTransitionService {
@@ -49,6 +54,8 @@ export class CampaignTransitionService {
     private readonly submissionRepository: Repository<CampaignReviewSubmission>,
     @InjectRepository(Collaboration)
     private readonly collaborationRepository: Repository<Collaboration>,
+    @InjectRepository(CampaignApplication)
+    private readonly applicationRepository: Repository<CampaignApplication>,
     private readonly escrowService: EscrowService,
   ) {}
 
@@ -268,6 +275,26 @@ export class CampaignTransitionService {
     };
   }
 
+  async rejectExpiredApplications(): Promise<number> {
+    const result = await this.applicationRepository
+      .createQueryBuilder()
+      .update(CampaignApplication)
+      .set({
+        status: ECampaignApplicationStatus.REJECTED,
+        rejectReason: ECampaignApplicationRejectReason.RECRUITMENT_CLOSED,
+        decidedAt: () => 'now()',
+      })
+      .where('status = :pending', {
+        pending: ECampaignApplicationStatus.PENDING,
+      })
+      .andWhere(
+        `campaign_id IN (SELECT "id" FROM "campaigns" WHERE "status" <> :approved OR "application_deadline" <= now())`,
+        { approved: ECampaignStatus.APPROVED },
+      )
+      .execute();
+    return result.affected ?? 0;
+  }
+
   private async cancelPendingCollaborations(campaignId: string): Promise<void> {
     const pending = await this.collaborationRepository.find({
       where: { campaignId, status: ECollaborationStatus.PENDING },
@@ -280,6 +307,16 @@ export class CampaignTransitionService {
       );
       await this.escrowService.unreserve(collab);
     }
+    // Đóng tuyển thì hồ sơ ứng tuyển còn chờ tự động bị từ chối .
+    // Job quá hạn đi đường riêng: rejectExpiredApplications.
+    await this.applicationRepository.update(
+      { campaignId, status: ECampaignApplicationStatus.PENDING },
+      {
+        status: ECampaignApplicationStatus.REJECTED,
+        rejectReason: ECampaignApplicationRejectReason.RECRUITMENT_CLOSED,
+        decidedAt: new Date(),
+      },
+    );
   }
 
   /** Đích không hợp lệ thì 422, actor không được phép thì 403. */
