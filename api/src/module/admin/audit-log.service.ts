@@ -10,7 +10,6 @@ import { Repository } from 'typeorm';
 import { Transactional, runOnTransactionCommit } from 'typeorm-transactional';
 import { ERole } from '../../common/enum/roles.enum';
 import { ESortOrder } from '../../common/enum/sort-fields.enum';
-import { assertEnum } from '../../common/util/enum-assert.util';
 import { extractClientIp } from '../../common/util/ip.util';
 import { requestContext } from '../../common/util/request-context.util';
 import {
@@ -52,23 +51,8 @@ export class AuditLogService {
     data = this.withRequest(data);
     let saved: AuditLog;
     try {
-      saved = await this.auditLog.save(
-        this.auditLog.create({
-          category: data.category,
-          action: data.action,
-          accountId: data.accountId ?? null,
-          emailAttempted: data.emailAttempted ?? null,
-          ipAddress: data.ipAddress ?? null,
-          userAgent: data.userAgent ?? null,
-          resourceType: data.resourceType ?? null,
-          resourceId: data.resourceId ?? null,
-          businessCode: data.businessCode ?? null,
-          metadata: data.metadata ?? null,
-        }),
-      );
+      saved = await this.auditLog.save(this.auditLog.create(data));
     } catch (error) {
-      // Audit hỏng không được kéo nghiệp vụ hỏng theo. Nhưng log phải đủ field
-      // để dựng lại bản ghi từ stdout khi cần điều tra.
       this.logger.error(
         `audit write failed category=${data.category} action=${data.action} ` +
           `accountId=${data.accountId ?? '-'} ` +
@@ -97,7 +81,6 @@ export class AuditLogService {
   private withRequest(data: WriteAuditLogDto): WriteAuditLogDto {
     const request = requestContext.getStore();
     if (!request) return data;
-    // passport khai báo Express.User là {}; JwtStrategy gắn account có id vào đó.
     const actor: { id?: string } | undefined = request.user;
     return {
       ...data,
@@ -118,8 +101,6 @@ export class AuditLogService {
         createdAt: log.createdAt.toISOString(),
       };
 
-      // Key theo account để sự kiện của cùng một người giữ nguyên thứ tự trong
-      // một partition; login hỏng chưa rõ account thì để Kafka rải đều.
       void this.kafkaService
         .sendMessage(AUDIT_LOG_TOPIC, event, log.accountId ?? undefined)
         .catch((error) => {
@@ -133,13 +114,6 @@ export class AuditLogService {
     }
   }
 
-  // findAll() đã tự đọc query.search. Giữ cho call site cũ.
-  async search(
-    query: AuditLogFilterDto,
-  ): Promise<PaginatedResult<AuditLogListItem>> {
-    return this.findAll(query);
-  }
-
   async findAll(
     query: AuditLogFilterDto,
   ): Promise<PaginatedResult<AuditLogListItem>> {
@@ -151,10 +125,8 @@ export class AuditLogService {
       );
     }
 
-    const sortOrder =
-      query.sortOrder === undefined
-        ? ESortOrder.DESC
-        : assertEnum(ESortOrder, query.sortOrder, 'sortOrder');
+    // validateListQuery đã kiểm @IsEnum.
+    const sortOrder = query.sortOrder ?? ESortOrder.DESC;
 
     const qb = this.auditLog
       .createQueryBuilder('log')
@@ -162,9 +134,6 @@ export class AuditLogService {
 
     const search = query.search?.trim();
     if (search) {
-      // Một ILIKE trên đúng biểu thức của IDX_audit_logs_search. KHÔNG tách
-      // thành OR từng cột: planner bỏ BitmapOr khi một nhánh khớp quá nhiều
-      // dòng rồi quét cả bảng.
       qb.andWhere(`${AUDIT_LOG_SEARCH_EXPRESSION} ILIKE :search`, {
         search: `%${escapeLike(search)}%`,
       });

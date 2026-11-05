@@ -2,27 +2,21 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthEntity } from '../auth/entities/auth.entity';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
+import { inspectFile } from '../../common/util/file-inspect.util';
 import { AdminUser } from './entities/admin-user.entity';
 import { UpdateAdminProfileDto } from './dto/update-admin-profile.dto';
 import { AdminProfileResponseDto } from './dto/admin-profile-response.dto';
-import { ChangePasswordDto } from '../../common/dto/change-password.dto';
-import { BCRYPT_ROUNDS } from '../../common/util/account.util';
-import { SessionService } from '../../security/session.service';
 import { AccountCacheService } from '../../security/account-cache.service';
 import {
   StorageService,
   StorageStreamResult,
 } from '../../infra/storage/storage.service';
-import { fileTypeFromBuffer } from 'file-type';
-import * as bcrypt from 'bcrypt';
 import {
   ALLOWED_AVATAR_MIMES,
   MAX_AVATAR_SIZE_BYTES,
@@ -30,14 +24,11 @@ import {
 
 @Injectable()
 export class AdminProfileService {
-  private readonly logger = new Logger(AdminProfileService.name);
-
   constructor(
     @InjectRepository(AdminUser)
     private readonly adminRepository: Repository<AdminUser>,
     @InjectRepository(AuthEntity)
     private readonly authRepository: Repository<AuthEntity>,
-    private readonly sessionService: SessionService,
     private readonly accountCache: AccountCacheService,
     private readonly storageService: StorageService,
   ) {}
@@ -111,8 +102,6 @@ export class AdminProfileService {
       await this.accountCache.invalidate(accountId);
     }
 
-    // Đọc lại qua đường đã lọc cột: save() trả về entity đầy đủ, trả thẳng
-    // sẽ lộ ipWhitelist và adminRole.
     return this.adminRepository.findOneOrFail({
       where: { accountId },
       select: AdminProfileService.PROFILE_COLUMNS,
@@ -123,31 +112,15 @@ export class AdminProfileService {
     accountId: string,
     buffer: Buffer,
   ): Promise<AdminProfileResponseDto> {
-    if (!buffer || buffer.length === 0) {
-      throw new BadRequestException('file is empty');
-    }
-    if (buffer.length > MAX_AVATAR_SIZE_BYTES) {
-      throw new BadRequestException(
-        `file exceeds 5MB (got ${buffer.length} bytes)`,
-      );
-    }
-
-    const detected = await fileTypeFromBuffer(buffer);
-    if (
-      !detected ||
-      !ALLOWED_AVATAR_MIMES.includes(
-        detected.mime as (typeof ALLOWED_AVATAR_MIMES)[number],
-      )
-    ) {
-      throw new BadRequestException(
-        `unsupported file type; allowed: ${ALLOWED_AVATAR_MIMES.join(', ')}`,
-      );
-    }
-
-    const ext = detected.ext || 'png';
+    const { mimeType } = await inspectFile(
+      buffer,
+      MAX_AVATAR_SIZE_BYTES,
+      ALLOWED_AVATAR_MIMES,
+    );
+    const ext = mimeType.split('/')[1];
     const key = `${this.storageService.generateKey('avatars/admin/')}.${ext}`;
 
-    await this.storageService.put(key, buffer, detected.mime);
+    await this.storageService.put(key, buffer, mimeType);
 
     const profile = await this.adminRepository.findOneBy({ accountId });
     if (!profile) {
@@ -180,54 +153,5 @@ export class AdminProfileService {
       throw new BadRequestException('invalid avatar key');
     }
     return this.storageService.getStream(key);
-  }
-
-  async changePassword(
-    accountId: string,
-    dto: ChangePasswordDto,
-    currentSessionId?: string,
-  ): Promise<{ message: string }> {
-    const { oldPassword, newPassword } = dto;
-
-    // password khai select: false nên phải chỉ định tường minh.
-    const account = await this.authRepository.findOne({
-      where: { id: accountId },
-      select: { id: true, password: true },
-    });
-    if (!account) {
-      throw new NotFoundException('account not found');
-    }
-
-    // Tài khoản chỉ đăng nhập bằng Google thì chưa có mật khẩu để đối chiếu.
-    if (account.password === null) {
-      throw new BadRequestException('account has no password set');
-    }
-
-    // 401 chứ không phải 404: tài khoản có tồn tại, chỉ là xác thực lại sai.
-    if (!(await bcrypt.compare(oldPassword, account.password))) {
-      throw new UnauthorizedException('current password is incorrect');
-    }
-    if (await bcrypt.compare(newPassword, account.password)) {
-      throw new BadRequestException(
-        'new password must differ from the current one',
-      );
-    }
-
-    await this.authRepository.update(accountId, {
-      password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
-    });
-
-    // Người ta đổi mật khẩu vì nghi bị chiếm tài khoản. Không huỷ phiên thì
-    // refresh token của kẻ tấn công còn sống tiếp 7 ngày. Giữ lại phiên đang
-    // gọi để admin không tự đăng xuất mình.
-    const revoked = await this.sessionService.deleteAllByAccount(
-      accountId,
-      currentSessionId,
-    );
-    this.logger.warn(
-      `Admin ${accountId} đổi mật khẩu, huỷ ${revoked} phiên khác`,
-    );
-
-    return { message: 'Password changed successfully.' };
   }
 }

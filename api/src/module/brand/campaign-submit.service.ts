@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
+import { firstBusinessCode } from '../../common/util/business-code.util';
 import {
   ECampaignActorType,
   ECampaignStatus,
@@ -282,14 +283,8 @@ export class CampaignSubmitService {
   private validationError(
     errors: CampaignIssue[],
   ): UnprocessableEntityException {
-    const business = errors.find(
-      (issue) => EBusinessCode[issue.code as keyof typeof EBusinessCode],
-    );
-
     return new UnprocessableEntityException({
-      businessCode: business
-        ? EBusinessCode[business.code as keyof typeof EBusinessCode]
-        : EBusinessCode.UNKNOWN_ERROR,
+      businessCode: firstBusinessCode(errors),
       message: 'campaign is not ready to be submitted for review',
       errors,
     });

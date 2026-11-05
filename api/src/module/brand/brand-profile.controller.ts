@@ -36,6 +36,7 @@ import { Roles } from '../../security/roles.decorator';
 import { ERole } from '../../common/enum/roles.enum';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { BrandProfileService } from './brand-profile.service';
+import { PasswordService } from '../../security/password.service';
 import { UpdateBrandProfileDto } from './dto/update-brand-profile.dto';
 import { BrandProfileResponseDto } from './dto/brand-profile-response.dto';
 import { ChangePasswordDto } from '../../common/dto/change-password.dto';
@@ -47,7 +48,10 @@ import type { RequestWithToken } from '../../passport/jwt.strategy';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('brand/profile')
 export class BrandProfileController {
-  constructor(private readonly brandProfileService: BrandProfileService) {}
+  constructor(
+    private readonly brandProfileService: BrandProfileService,
+    private readonly passwordService: PasswordService,
+  ) {}
 
   @Get('/me')
   @ApiOperation({ summary: 'Your own brand profile' })
@@ -116,7 +120,7 @@ export class BrandProfileController {
     @Body() dto: ChangePasswordDto,
   ): Promise<{ message: string }> {
     // session_id lấy từ token, không nhận từ body.
-    return this.brandProfileService.changePassword(
+    return this.passwordService.change(
       request.user.id,
       dto,
       request.tokenPayload?.session_id,

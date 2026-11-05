@@ -35,6 +35,7 @@ import { Roles } from '../../security/roles.decorator';
 import { ERole } from '../../common/enum/roles.enum';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CreatorProfileService } from './creator-profile.service';
+import { PasswordService } from '../../security/password.service';
 import { UpdateCreatorProfileDto } from './dto/update-creator-profile.dto';
 import { CreatorProfileResponseDto } from './dto/creator-profile-response.dto';
 import { ChangePasswordDto } from '../../common/dto/change-password.dto';
@@ -46,7 +47,10 @@ import type { RequestWithToken } from '../../passport/jwt.strategy';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('creator/profile')
 export class CreatorProfileController {
-  constructor(private readonly creatorProfileService: CreatorProfileService) {}
+  constructor(
+    private readonly creatorProfileService: CreatorProfileService,
+    private readonly passwordService: PasswordService,
+  ) {}
 
   @Get('/me')
   @ApiOperation({ summary: 'Your own creator profile' })
@@ -115,7 +119,7 @@ export class CreatorProfileController {
     @Body() dto: ChangePasswordDto,
   ): Promise<{ message: string }> {
     // session_id lấy từ token, không nhận từ body.
-    return this.creatorProfileService.changePassword(
+    return this.passwordService.change(
       request.user.id,
       dto,
       request.tokenPayload?.session_id,

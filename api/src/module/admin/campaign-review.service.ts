@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
+import { firstBusinessCode } from '../../common/util/business-code.util';
 import {
   ECampaignActorType,
   ECampaignStatus,
@@ -190,8 +191,9 @@ export class CampaignReviewService {
     if (budget && BigInt(budget) > 0n) {
       await this.escrow.lock(current.brandId, current.id, budget);
     }
-    const decided = await this.submissions.update(
-      { id: submission.id, status: EReviewSubmissionStatus.OPEN },
+    // Dòng submission đang bị khoá FOR UPDATE và đã kiểm OPEN ở trên.
+    await this.submissions.update(
+      { id: submission.id },
       {
         status: EReviewSubmissionStatus.DECIDED,
         decision: EReviewDecision.APPROVE,
@@ -203,9 +205,6 @@ export class CampaignReviewService {
         },
       },
     );
-    if (decided.affected !== 1) {
-      throw this.conflict('campaign review was already decided', current);
-    }
     await this.audit.writeRequired({
       category: EAuditLogCategory.APPROVAL,
       action: ELoginAction.APPROVE,
@@ -253,13 +252,8 @@ export class CampaignReviewService {
           }
         : issue,
     );
-    const business = issues.find(
-      (issue) => EBusinessCode[issue.code as keyof typeof EBusinessCode],
-    );
     throw new UnprocessableEntityException({
-      businessCode: business
-        ? EBusinessCode[business.code as keyof typeof EBusinessCode]
-        : EBusinessCode.UNKNOWN_ERROR,
+      businessCode: firstBusinessCode(issues),
       message: 'campaign does not satisfy the current approval policy',
       errors: issues,
     });
