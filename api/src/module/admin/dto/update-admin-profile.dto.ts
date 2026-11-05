@@ -1,17 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
+// Không có email: admin không tự đổi email, super admin đổi qua PATCH /admin/admin-user/:id.
 export class UpdateAdminProfileDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
   @ApiPropertyOptional({ example: 'John Doe', maxLength: 255 })
   name?: string | null;
-
-  @IsOptional()
-  @IsEmail()
-  @ApiPropertyOptional({ example: 'admin@gmail.com', format: 'email' })
-  email?: string;
 
   @IsOptional()
   @IsString()

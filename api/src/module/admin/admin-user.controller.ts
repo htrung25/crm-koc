@@ -135,14 +135,18 @@ export class AdminController {
   }
 
   @Patch('/admin-user/:id/status')
+  @UseGuards(SuperAdminGuard)
   @ApiOperation({
-    summary: 'Change account status; banning takes effect immediately',
+    summary:
+      'Change account status; banning takes effect immediately. Super admin only',
   })
   @ApiOkResponse({ type: AdminUserDto })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
-  @ApiForbiddenResponse({ description: 'Requires admin role' })
+  @ApiForbiddenResponse({
+    description: 'Requires super admin role, or IP not whitelisted',
+  })
   @ApiNotFoundResponse({ description: 'Account not found' })
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
