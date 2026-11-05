@@ -1,4 +1,5 @@
 import { validateListQuery } from '../../common/util/list-query.util';
+import { definedOnly } from '../../common/util/object.util';
 import {
   findAccountOfRole,
   listAccountsOfRole,
@@ -208,15 +209,16 @@ export class AdminService {
     account: AuthEntity,
     dto: UpdateAdminUserDto,
   ): Promise<AuthEntity> {
-    // undefined = client không gửi => giữ nguyên. null = chủ động xoá.
+    // Khai theo kiểu entity: DTO lệch kiểu với cột là tsc báo lỗi.
     // status đã qua @IsEnum của DTO.
-    let touched = false;
-    for (const key of ['name', 'phone', 'statusReason', 'status'] as const) {
-      if (dto[key] !== undefined) {
-        Object.assign(account, { [key]: dto[key] });
-        touched = true;
-      }
-    }
+    const patch: Partial<AuthEntity> = definedOnly({
+      name: dto.name,
+      phone: dto.phone,
+      statusReason: dto.statusReason,
+      status: dto.status,
+    });
+    Object.assign(account, patch);
+    let touched = Object.keys(patch).length > 0;
 
     const email =
       dto.email === undefined ? undefined : dto.email.trim().toLowerCase();

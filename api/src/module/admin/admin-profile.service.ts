@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { AuthEntity } from '../auth/entities/auth.entity';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { inspectFile } from '../../common/util/file-inspect.util';
+import { definedOnly } from '../../common/util/object.util';
 import { AdminUser } from './entities/admin-user.entity';
 import { UpdateAdminProfileDto } from './dto/update-admin-profile.dto';
 import { AdminProfileResponseDto } from './dto/admin-profile-response.dto';
@@ -73,12 +74,8 @@ export class AdminProfileService {
     }
 
     const { email: _email, ...fields } = dto;
-    Object.assign(
-      profile,
-      Object.fromEntries(
-        Object.entries(fields).filter(([, value]) => value !== undefined),
-      ),
-    );
+    const patch: Partial<AdminUser> = definedOnly(fields);
+    Object.assign(profile, patch);
 
     let emailChanged = false;
     try {
