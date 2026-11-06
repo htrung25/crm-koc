@@ -264,7 +264,7 @@ export class CampaignSubmitService {
       NON_RESUBMITTABLE_REJECT_REASONS.includes(last.reasonCode)
     ) {
       throw new ForbiddenException({
-        businessCode: EBusinessCode.CAMPAIGN_BRAND_NOT_VERIFIED,
+        businessCode: EBusinessCode.CAMPAIGN_RESUBMIT_FORBIDDEN,
         message: `campaign was rejected as ${last.reasonCode} and cannot be resubmitted`,
       });
     }

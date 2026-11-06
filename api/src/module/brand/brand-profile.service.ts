@@ -7,13 +7,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthEntity } from '../auth/entities/auth.entity';
+import { Transactional } from 'typeorm-transactional';
 import {
-  isForeignKeyViolation,
+  foreignKeyViolationOf,
   uniqueViolationOf,
 } from '../../common/util/pg-error.util';
 import { AccountCacheService } from '../../security/account-cache.service';
 import { SessionService } from '../../security/session.service';
 import { BrandProfile } from './entities/brand-profile.entity';
+import { BRAND_DELETE_BLOCKERS } from './constants/brand-profile.constants';
 import { UpdateBrandProfileDto } from './dto/update-brand-profile.dto';
 import { BrandProfileResponseDto } from './dto/brand-profile-response.dto';
 
@@ -67,6 +69,7 @@ export class BrandProfileService {
     return result.profile;
   }
 
+  @Transactional()
   private async updateInTransaction(
     accountId: string,
     dto: UpdateBrandProfileDto,
@@ -123,10 +126,11 @@ export class BrandProfileService {
     try {
       await this.authRepository.delete(accountId);
     } catch (error) {
-      // collaborations.brand_id là RESTRICT: còn hợp tác thì không xoá được.
-      if (isForeignKeyViolation(error)) {
+      // campaigns.brand_id và collaborations.brand_id đều RESTRICT: báo đúng bảng đang chặn.
+      const constraint = foreignKeyViolationOf(error);
+      if (constraint !== null) {
         throw new ConflictException(
-          'account still has collaborations and cannot be deleted',
+          `account still has ${BRAND_DELETE_BLOCKERS[constraint] ?? 'related records'} and cannot be deleted`,
         );
       }
       throw error;

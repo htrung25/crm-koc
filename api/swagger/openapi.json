@@ -2426,7 +2426,7 @@
             "description": "Missing, invalid or expired token"
           },
           "403": {
-            "description": "Brand is not VERIFIED, or was rejected with a reason that bars resubmit"
+            "description": "Brand is not VERIFIED (7002), or was rejected with a reason that bars resubmit (7019)"
           },
           "404": {
             "description": "Campaign does not exist"

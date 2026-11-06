@@ -239,7 +239,7 @@ export class CampaignController {
   })
   @ApiForbiddenResponse({
     description:
-      'Brand is not VERIFIED, or was rejected with a reason that bars resubmit',
+      'Brand is not VERIFIED (7002), or was rejected with a reason that bars resubmit (7019)',
   })
   @ApiNotFoundResponse({ description: 'Campaign does not exist' })
   @ApiConflictResponse({ description: 'Version has changed' })
