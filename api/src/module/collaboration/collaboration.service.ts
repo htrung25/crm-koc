@@ -17,7 +17,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { EscrowService } from '../payment/escrow.service';
-import { EAccountStatus } from '../../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import { assertEnum } from '../../common/util/enum-assert.util';
@@ -109,8 +109,8 @@ export class CollaborationService {
       select: { id: true, status: true },
     });
     if (
-      creatorAccount?.status === EAccountStatus.SUSPENDED ||
-      creatorAccount?.status === EAccountStatus.BANNED
+      creatorAccount &&
+      BLOCKED_ACCOUNT_STATUSES.includes(creatorAccount.status)
     ) {
       throw new BadRequestException('creator account is not active');
     }

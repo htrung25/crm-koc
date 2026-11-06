@@ -16,8 +16,7 @@ import {
   BRAND_DETAIL_COLUMNS,
 } from './constants/user-list.constants';
 import { AuthEntity } from '../auth/entities/auth.entity';
-import { AccountCacheService } from '../../security/account-cache.service';
-import { SessionService } from '../../security/session.service';
+import { AccountDeletionService } from '../auth/account-deletion.service';
 import { BrandFilterDto } from './dto/brand-list.dto';
 import { BrandListItem, BrandDetail } from './constants/user-list.constants';
 
@@ -26,8 +25,7 @@ export class BrandListService {
   constructor(
     @InjectRepository(AuthEntity)
     private readonly authRepository: Repository<AuthEntity>,
-    private readonly accountCache: AccountCacheService,
-    private readonly sessionService: SessionService,
+    private readonly accountDeletionService: AccountDeletionService,
   ) {}
 
   /** Danh sách brand, phân trang + lọc. */
@@ -69,12 +67,11 @@ export class BrandListService {
   async remove(accountId: string): Promise<{ message: string }> {
     // Chặn xoá nhầm vai trò khác qua endpoint này.
     await findAccountOfRole(this.authRepository, accountId, ERole.BRAND);
-
-    await this.authRepository.delete(accountId);
-    // Xoá phiên TRƯỚC: phiên chết thì JwtStrategy chặn ngay, không phụ thuộc
-    // cache có xoá được hay không.
-    await this.sessionService.deleteAllByAccount(accountId);
-    await this.accountCache.invalidate(accountId);
+    await this.accountDeletionService.softDelete(
+      accountId,
+      ERole.BRAND,
+      'deleted by admin',
+    );
     return { message: 'Delete Brand account success' };
   }
 }

@@ -37,6 +37,7 @@ import { ERole } from '../../common/enum/roles.enum';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { BrandProfileService } from './brand-profile.service';
 import { PasswordService } from '../../security/password.service';
+import { AccountDeletionService } from '../auth/account-deletion.service';
 import { UpdateBrandProfileDto } from './dto/update-brand-profile.dto';
 import { BrandProfileResponseDto } from './dto/brand-profile-response.dto';
 import { ChangePasswordDto } from '../../common/dto/change-password.dto';
@@ -51,6 +52,7 @@ export class BrandProfileController {
   constructor(
     private readonly brandProfileService: BrandProfileService,
     private readonly passwordService: PasswordService,
+    private readonly accountDeletionService: AccountDeletionService,
   ) {}
 
   @Get('/me')
@@ -128,17 +130,29 @@ export class BrandProfileController {
   }
 
   @Delete('/me')
-  @ApiOperation({ summary: 'Delete your own brand account. Irreversible' })
+  @ApiOperation({
+    summary: 'Delete your own brand account. Irreversible',
+    description:
+      'Soft delete: personal data is wiped and the account is locked; wallet and payment history are kept.',
+  })
   @ApiOkResponse({ schema: { properties: { message: { type: 'string' } } } })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
   @ApiForbiddenResponse({ description: 'Not a brand account' })
   @ApiNotFoundResponse({ description: 'Account not found' })
-  @ApiConflictResponse({ description: 'Account still has collaborations' })
+  @ApiConflictResponse({
+    description:
+      'Wallet balance, pending withdrawal, running campaign or open collaboration (1001, blockers[] lists which)',
+  })
   async deleteMe(
     @Request() request: { user: AuthenticatedAccount },
   ): Promise<{ message: string }> {
-    return this.brandProfileService.remove(request.user.id);
+    await this.accountDeletionService.softDelete(
+      request.user.id,
+      ERole.BRAND,
+      'deleted by owner',
+    );
+    return { message: 'Delete Brand account success' };
   }
 }

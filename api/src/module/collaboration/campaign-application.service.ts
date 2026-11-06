@@ -8,7 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
-import { EAccountStatus } from '../../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import {
   ECampaignApplicationRejectReason,
@@ -391,10 +391,7 @@ export class CampaignApplicationService {
       where: { id: creatorId },
       select: { id: true, status: true },
     });
-    if (
-      account?.status === EAccountStatus.SUSPENDED ||
-      account?.status === EAccountStatus.BANNED
-    ) {
+    if (account && BLOCKED_ACCOUNT_STATUSES.includes(account.status)) {
       throw new BadRequestException('creator account is not active');
     }
   }

@@ -16,8 +16,7 @@ import {
   CREATOR_DETAIL_COLUMNS,
 } from './constants/user-list.constants';
 import { AuthEntity } from '../auth/entities/auth.entity';
-import { AccountCacheService } from '../../security/account-cache.service';
-import { SessionService } from '../../security/session.service';
+import { AccountDeletionService } from '../auth/account-deletion.service';
 import { CreatorFilterDto } from './dto/creator-list.dto';
 import {
   CreatorListItem,
@@ -29,8 +28,7 @@ export class CreatorListService {
   constructor(
     @InjectRepository(AuthEntity)
     private readonly authRepository: Repository<AuthEntity>,
-    private readonly accountCache: AccountCacheService,
-    private readonly sessionService: SessionService,
+    private readonly accountDeletionService: AccountDeletionService,
   ) {}
 
   /** Danh sách creator, phân trang + lọc. */
@@ -80,12 +78,11 @@ export class CreatorListService {
   async remove(accountId: string): Promise<{ message: string }> {
     // Chặn xoá nhầm vai trò khác qua endpoint này.
     await findAccountOfRole(this.authRepository, accountId, ERole.CREATOR);
-
-    await this.authRepository.delete(accountId);
-    // Xoá phiên TRƯỚC: phiên chết thì JwtStrategy chặn ngay, không phụ thuộc
-    // cache có xoá được hay không.
-    await this.sessionService.deleteAllByAccount(accountId);
-    await this.accountCache.invalidate(accountId);
+    await this.accountDeletionService.softDelete(
+      accountId,
+      ERole.CREATOR,
+      'deleted by admin',
+    );
     return { message: 'Delete Creator account success' };
   }
 }

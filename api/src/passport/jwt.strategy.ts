@@ -7,7 +7,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
-import { EAccountStatus } from '../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../common/constants/account.constants';
 import { EBusinessCode } from '../common/enum/business-code.enum';
 import { AuthService } from '../module/auth/auth.service';
 import { AccountCacheService } from '../security/account-cache.service';
@@ -91,10 +91,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       await this.accountCache.set(account);
     }
 
-    if (
-      account.status === EAccountStatus.SUSPENDED ||
-      account.status === EAccountStatus.BANNED
-    ) {
+    if (BLOCKED_ACCOUNT_STATUSES.includes(account.status)) {
       throw new ForbiddenException(
         account.statusReason ?? `account is ${account.status}`,
       );

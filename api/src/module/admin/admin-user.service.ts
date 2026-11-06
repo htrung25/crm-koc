@@ -14,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ERole } from '../../common/enum/roles.enum';
 import { EAccountStatus } from '../../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import { PaginatedResult } from '../../common/util/pagination.util';
 import { AccountCacheService } from '../../security/account-cache.service';
 import { AuthEntity } from '../auth/entities/auth.entity';
@@ -88,6 +89,12 @@ export class AdminService {
     if (!account) {
       throw new NotFoundException('account not found');
     }
+    // Dữ liệu cá nhân đã bị xoá: mở lại chỉ tạo ra một account ma.
+    if (account.status === EAccountStatus.DELETED) {
+      throw new ConflictException(
+        'account was deleted and cannot change status',
+      );
+    }
 
     account.status = assertNumericEnum(EAccountStatus, dto.status, 'status');
     if (dto.statusReason !== undefined) {
@@ -118,9 +125,7 @@ export class AdminService {
     status?: EAccountStatus,
   ): Promise<void> {
     const locked =
-      status === undefined ||
-      status === EAccountStatus.SUSPENDED ||
-      status === EAccountStatus.BANNED;
+      status === undefined || BLOCKED_ACCOUNT_STATUSES.includes(status);
 
     if (locked) {
       const revoked = await this.sessionService.deleteAllByAccount(accountId);

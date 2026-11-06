@@ -41,19 +41,3 @@ export function checkViolationOf(error: unknown): string | null {
 
   return driverError.constraint ?? '';
 }
-
-// Trả TÊN constraint khi xoá/sửa bị chặn vì còn bản ghi tham chiếu (cả RESTRICT lẫn FK), null nếu là lỗi khác. */
-export function foreignKeyViolationOf(error: unknown): string | null {
-  if (!(error instanceof QueryFailedError)) return null;
-  const driverError = error as QueryFailedError & {
-    code?: string;
-    constraint?: string;
-  };
-  if (
-    driverError.code !== PG_FOREIGN_KEY_VIOLATION &&
-    driverError.code !== PG_RESTRICT_VIOLATION
-  ) {
-    return null;
-  }
-  return driverError.constraint ?? '';
-}

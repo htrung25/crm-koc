@@ -1180,6 +1180,7 @@
         ]
       },
       "delete": {
+        "description": "Soft delete: personal data is wiped and the account is locked; wallet and payment history are kept.",
         "operationId": "BrandListController_remove",
         "parameters": [
           {
@@ -1206,6 +1207,9 @@
               }
             }
           },
+          "400": {
+            "description": "Account is not a brand"
+          },
           "401": {
             "description": "Token is missing, invalid or expired"
           },
@@ -1214,6 +1218,9 @@
           },
           "404": {
             "description": "Brand profile not found"
+          },
+          "409": {
+            "description": "Already deleted, or blocked by wallet balance, pending withdrawal, running campaign or open collaboration (1001)"
           }
         },
         "security": [
@@ -1221,7 +1228,7 @@
             "access-token": []
           }
         ],
-        "summary": "Delete a brand profile",
+        "summary": "Delete a brand account",
         "tags": [
           "Admin-UserList"
         ]
@@ -1434,6 +1441,7 @@
         ]
       },
       "delete": {
+        "description": "Soft delete: personal data and social connections are wiped and the account is locked; wallet and payment history are kept.",
         "operationId": "CreatorListController_remove",
         "parameters": [
           {
@@ -1460,6 +1468,9 @@
               }
             }
           },
+          "400": {
+            "description": "Account is not a creator"
+          },
           "401": {
             "description": "Token is missing, invalid or expired"
           },
@@ -1468,6 +1479,9 @@
           },
           "404": {
             "description": "Creator profile not found"
+          },
+          "409": {
+            "description": "Already deleted, or blocked by wallet balance, pending withdrawal or open collaboration (1001)"
           }
         },
         "security": [
@@ -1475,7 +1489,7 @@
             "access-token": []
           }
         ],
-        "summary": "Delete a creator profile",
+        "summary": "Delete a creator account",
         "tags": [
           "Admin-UserList"
         ]
@@ -1966,6 +1980,7 @@
         ]
       },
       "delete": {
+        "description": "Soft delete: personal data is wiped and the account is locked; wallet and payment history are kept.",
         "operationId": "BrandProfileController_deleteMe",
         "parameters": [],
         "responses": {
@@ -1993,7 +2008,7 @@
             "description": "Account not found"
           },
           "409": {
-            "description": "Account still has collaborations"
+            "description": "Wallet balance, pending withdrawal, running campaign or open collaboration (1001, blockers[] lists which)"
           }
         },
         "security": [
@@ -5894,7 +5909,8 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ]
       },
       "AuthDto": {
@@ -6292,10 +6308,12 @@
             "maxLength": 20
           },
           "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EAccountStatus"
-              }
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3,
+              4
             ]
           },
           "statusReason": {

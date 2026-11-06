@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -65,13 +66,22 @@ export class CreatorListController {
   }
 
   @Delete('/creators-list/:id')
-  @ApiOperation({ summary: 'Delete a creator profile' })
+  @ApiOperation({
+    summary: 'Delete a creator account',
+    description:
+      'Soft delete: personal data and social connections are wiped and the account is locked; wallet and payment history are kept.',
+  })
   @ApiOkResponse({ schema: { properties: { message: { type: 'string' } } } })
+  @ApiBadRequestResponse({ description: 'Account is not a creator' })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
   @ApiForbiddenResponse({ description: 'Requires admin role' })
   @ApiNotFoundResponse({ description: 'Creator profile not found' })
+  @ApiConflictResponse({
+    description:
+      'Already deleted, or blocked by wallet balance, pending withdrawal or open collaboration (1001)',
+  })
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.creatorListService.remove(id);
   }
