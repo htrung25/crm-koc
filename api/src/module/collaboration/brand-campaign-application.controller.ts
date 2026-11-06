@@ -68,7 +68,10 @@ export class BrandCampaignApplicationController {
       'If this fills the campaign, every other pending application is rejected.',
   })
   @ApiOkResponse({ type: CollaborationDto })
-  @ApiBadRequestResponse({ description: 'Creator account is not active' })
+  @ApiBadRequestResponse({
+    description:
+      'Creator account is not active, or the application is from your own creator profile',
+  })
   @ApiNotFoundResponse({ description: 'Application not found, or not yours' })
   @ApiConflictResponse({
     description:

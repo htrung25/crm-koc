@@ -162,6 +162,10 @@ export class CampaignApplicationService {
     if (!campaign) {
       throw new NotFoundException('campaign does not exist');
     }
+    // Account đổi qua lại brand/creator được (PATCH auth/me): chặn tự ứng tuyển.
+    if (campaign.brandId === creatorId) {
+      throw new BadRequestException('you cannot apply to your own campaign');
+    }
     if (campaign.recruitingStartAt && campaign.recruitingStartAt > new Date()) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.CAMPAIGN_RECRUITING_NOT_STARTED,
@@ -283,6 +287,12 @@ export class CampaignApplicationService {
     this.collaborationService.assertCampaignApproved(campaign);
     this.collaborationService.assertBeforeDeadline(campaign);
     await this.collaborationService.assertSlotAvailable(campaign);
+    // Hồ sơ nộp trước khi có chặn ở apply; không chặn thì CHECK distinct_parties ném 500.
+    if (application.creatorId === brandId) {
+      throw new BadRequestException(
+        'brand cannot collaborate with its own creator profile',
+      );
+    }
     await this.assertCreatorActive(application.creatorId);
     await this.assertNoOpenCollaboration(campaign, application.creatorId);
 

@@ -5302,6 +5302,9 @@
               }
             }
           },
+          "400": {
+            "description": "The campaign is your own"
+          },
           "404": {
             "description": "Campaign or creator profile not found"
           },
@@ -5554,7 +5557,7 @@
             }
           },
           "400": {
-            "description": "Creator account is not active"
+            "description": "Creator account is not active, or the application is from your own creator profile"
           },
           "404": {
             "description": "Application not found, or not yours"

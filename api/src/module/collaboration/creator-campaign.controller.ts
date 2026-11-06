@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -86,6 +87,7 @@ export class CreatorCampaignController {
   @Post('campaigns/:id/applications')
   @ApiOperation({ summary: 'Apply to a campaign' })
   @ApiCreatedResponse({ type: CampaignApplicationDto })
+  @ApiBadRequestResponse({ description: 'The campaign is your own' })
   @ApiNotFoundResponse({ description: 'Campaign or creator profile not found' })
   @ApiConflictResponse({
     description:
