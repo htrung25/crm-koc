@@ -5,6 +5,9 @@ import { BrandProfile } from './entities/brand-profile.entity';
 import { BrandProfileService } from './brand-profile.service';
 import { BrandProfileController } from './brand-profile.controller';
 import { SecurityModule } from '../../security/security.module';
+import { AccountDeletionService } from '../auth/account-deletion.service';
+import { CreatorProfile } from '../creator/entities/creator-profile.entity';
+import { SocialAccount } from '../creator/entities/social-account.entity';
 import { CampaignController } from './campaign.controller';
 import { CampaignService } from './campaign.service';
 import { CampaignSubmitService } from './campaign-submit.service';
@@ -39,6 +42,8 @@ import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campai
       Collaboration,
       CampaignApplication,
       Escrow,
+      CreatorProfile,
+      SocialAccount,
     ]),
     SecurityModule,
     KycModule,
@@ -58,8 +63,15 @@ import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campai
     CampaignSubmitService,
     CampaignAssetService,
     CampaignAssetUploadInterceptor,
+    // File ở auth/ nhưng khai ở đây: AuthModule import BrandModule, khai ở Auth sẽ thành vòng.
+    AccountDeletionService,
   ],
 
-  exports: [BrandProfileService, CampaignService, CampaignTransitionService],
+  exports: [
+    BrandProfileService,
+    CampaignService,
+    CampaignTransitionService,
+    AccountDeletionService,
+  ],
 })
 export class BrandModule {}

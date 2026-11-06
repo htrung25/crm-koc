@@ -32,7 +32,7 @@ import {
 } from '../../security/auth-throttle.decorator';
 import { AuthService } from './auth.service';
 import { ERole } from '../../common/enum/roles.enum';
-import { EAccountStatus } from '../../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import { EOtpResult } from '../../common/enum/otp-result.enum';
 import { OtpService } from '../../security/otp.service';
 import { JwtAuthService } from '../../security/jwt-auth.service';
@@ -300,10 +300,7 @@ export class AuthController {
   }
 
   private assertUsable(account: AuthenticatedAccount): void {
-    if (
-      account.status === EAccountStatus.SUSPENDED ||
-      account.status === EAccountStatus.BANNED
-    ) {
+    if (BLOCKED_ACCOUNT_STATUSES.includes(account.status)) {
       throw new ForbiddenException(
         account.statusReason ?? `account is ${account.status}`,
       );

@@ -1,21 +1,15 @@
 import {
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuthEntity } from '../auth/entities/auth.entity';
 import { Transactional } from 'typeorm-transactional';
-import {
-  foreignKeyViolationOf,
-  uniqueViolationOf,
-} from '../../common/util/pg-error.util';
+import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { AccountCacheService } from '../../security/account-cache.service';
-import { SessionService } from '../../security/session.service';
 import { BrandProfile } from './entities/brand-profile.entity';
-import { BRAND_DELETE_BLOCKERS } from './constants/brand-profile.constants';
 import { UpdateBrandProfileDto } from './dto/update-brand-profile.dto';
 import { BrandProfileResponseDto } from './dto/brand-profile-response.dto';
 
@@ -24,14 +18,11 @@ const TAX_CODE_CONSTRAINT = 'UQ_brand_profiles_tax_code';
 
 @Injectable()
 export class BrandProfileService {
-  private readonly logger = new Logger(BrandProfileService.name);
-
   constructor(
     @InjectRepository(BrandProfile)
     private readonly brandRepository: Repository<BrandProfile>,
     @InjectRepository(AuthEntity)
     private readonly authRepository: Repository<AuthEntity>,
-    private readonly sessionService: SessionService,
     private readonly accountCache: AccountCacheService,
   ) {}
 
@@ -114,33 +105,5 @@ export class BrandProfileService {
       }
       throw error;
     }
-  }
-
-  /** Xoá tài khoản gốc; FK CASCADE tự dọn brand_profiles. */
-  async remove(accountId: string): Promise<{ message: string }> {
-    const account = await this.authRepository.findOneBy({ id: accountId });
-    if (!account) {
-      throw new NotFoundException('account not found');
-    }
-
-    try {
-      await this.authRepository.delete(accountId);
-    } catch (error) {
-      // campaigns.brand_id và collaborations.brand_id đều RESTRICT: báo đúng bảng đang chặn.
-      const constraint = foreignKeyViolationOf(error);
-      if (constraint !== null) {
-        throw new ConflictException(
-          `account still has ${BRAND_DELETE_BLOCKERS[constraint] ?? 'related records'} and cannot be deleted`,
-        );
-      }
-      throw error;
-    }
-
-    // Token cũ vẫn qua được JwtStrategy tới khi cache hết hạn nếu bỏ hai dòng này.
-    await this.accountCache.invalidate(accountId);
-    await this.sessionService.deleteAllByAccount(accountId);
-    this.logger.warn(`Brand ${accountId} đã tự xoá tài khoản`);
-
-    return { message: 'Delete Brand account success' };
   }
 }

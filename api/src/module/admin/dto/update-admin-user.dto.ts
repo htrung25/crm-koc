@@ -2,12 +2,13 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEmail,
-  IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
 import { EAccountStatus } from '../../../common/enum/account-statuses.enum';
+import { ASSIGNABLE_ACCOUNT_STATUSES } from '../../../common/constants/account.constants';
 export class UpdateAdminUserDto {
   @IsOptional()
   @IsString()
@@ -27,11 +28,11 @@ export class UpdateAdminUserDto {
   phone?: string | null;
 
   @IsOptional()
-  @IsEnum(EAccountStatus, {
+  @IsIn(ASSIGNABLE_ACCOUNT_STATUSES, {
     message:
       'status must be 1 (pending), 2 (active), 3 (suspended) or 4 (banned)',
   })
-  @ApiPropertyOptional({ enum: EAccountStatus, enumName: 'EAccountStatus' })
+  @ApiPropertyOptional({ enum: ASSIGNABLE_ACCOUNT_STATUSES })
   status?: EAccountStatus;
 
   @IsOptional()

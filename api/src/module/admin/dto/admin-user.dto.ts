@@ -72,7 +72,7 @@ export class AdminFilterDto extends PaginationDto {
   @Type(() => Number)
   @IsEnum(EAccountStatus, {
     message:
-      'status must be 1 (pending), 2 (active), 3 (suspended) or 4 (banned)',
+      'status must be 1 (pending), 2 (active), 3 (suspended), 4 (banned) or 5 (deleted)',
   })
   @ApiPropertyOptional({
     enum: EAccountStatus,

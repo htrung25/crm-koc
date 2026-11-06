@@ -14,6 +14,8 @@ export enum EBusinessCode {
   UNKNOWN_ERROR = -1,
 
   DEVICE_MISMATCH = 1000,
+  /** Còn tiền trong ví, lệnh rút đang chờ, campaign đang chạy hoặc hợp tác dở: chưa xoá được. */
+  ACCOUNT_DELETION_BLOCKED = 1001,
 
   INVALID_IP_FORMAT = 2000,
   INVALID_CIDR_FORMAT = 2001,

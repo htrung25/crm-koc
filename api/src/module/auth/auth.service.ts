@@ -13,6 +13,7 @@ import { WalletService } from '../payment/wallet.service';
 import * as bcrypt from 'bcrypt';
 import { ERole } from '../../common/enum/roles.enum';
 import { EAccountStatus } from '../../common/enum/account-statuses.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import { BCRYPT_ROUNDS, normalizePhone } from '../../common/util/account.util';
 import { BrandProfileService } from '../brand/brand-profile.service';
 import { CreatorProfileService } from '../creator/creator-profile.service';
@@ -240,10 +241,7 @@ export class AuthService {
       throw new UnauthorizedException('invalid credentials');
     }
 
-    if (
-      account.status === EAccountStatus.SUSPENDED ||
-      account.status === EAccountStatus.BANNED
-    ) {
+    if (BLOCKED_ACCOUNT_STATUSES.includes(account.status)) {
       throw new ForbiddenException(
         account.statusReason ?? `account is ${account.status}`,
       );

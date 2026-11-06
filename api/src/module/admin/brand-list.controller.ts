@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -62,13 +63,22 @@ export class BrandListController {
   }
 
   @Delete('/brands-list/:id')
-  @ApiOperation({ summary: 'Delete a brand profile' })
+  @ApiOperation({
+    summary: 'Delete a brand account',
+    description:
+      'Soft delete: personal data is wiped and the account is locked; wallet and payment history are kept.',
+  })
   @ApiOkResponse({ schema: { properties: { message: { type: 'string' } } } })
+  @ApiBadRequestResponse({ description: 'Account is not a brand' })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
   @ApiForbiddenResponse({ description: 'Requires admin role' })
   @ApiNotFoundResponse({ description: 'Brand profile not found' })
+  @ApiConflictResponse({
+    description:
+      'Already deleted, or blocked by wallet balance, pending withdrawal, running campaign or open collaboration (1001)',
+  })
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.brandListService.remove(id);
   }
