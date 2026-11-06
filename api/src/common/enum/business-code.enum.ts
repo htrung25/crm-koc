@@ -58,6 +58,8 @@ export enum EBusinessCode {
   CAMPAIGN_RECRUITING_NOT_STARTED = 7017,
   /** Creator không đạt tiêu chí của campaign (nền tảng, follower, engagement). */
   CREATOR_CRITERIA_NOT_MET = 7018,
+  /** Bị từ chối với lý do cấm gửi lại (NON_RESUBMITTABLE_REJECT_REASONS). */
+  CAMPAIGN_RESUBMIT_FORBIDDEN = 7019,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
