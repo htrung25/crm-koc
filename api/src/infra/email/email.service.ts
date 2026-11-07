@@ -92,42 +92,6 @@ export class EmailService {
 </html>`;
   }
 
-  async sendProposalEmail(opts: {
-    from?: string; // Opts.from is ignored to force system default
-    to: string;
-    subject: string;
-    message: string;
-    attachmentUrl?: string;
-    proposalRequestId: string;
-  }): Promise<void> {
-    if (!(await this.isSystemEmailActive())) {
-      this.logger.warn(
-        `Email Service Toggled Off. Dropping proposal email to ${opts.to}.`,
-      );
-      return;
-    }
-
-    const msgBody = opts.message.replace(/\n/g, '<br>');
-    const attachmentSection = opts.attachmentUrl
-      ? `<p style="margin:16px 0 0;"><a href="${opts.attachmentUrl}" class="link-btn">📎 View Attachment</a></p>`
-      : '';
-
-    const content = `
-      <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.7;">${msgBody}</p>
-      ${attachmentSection}
-    `;
-
-    await sgMail.send({
-      from: this.from,
-      to: opts.to,
-      subject: opts.subject,
-      text: opts.message,
-      html: this.getBaseHtml(content),
-      trackingSettings: { openTracking: { enable: true } },
-      customArgs: { proposalRequestId: opts.proposalRequestId },
-    });
-  }
-
   // Không có toggle isSystemEmailActive() ở đây: OTP đăng nhập luôn phải gửi.
   async sendOtpEmail(
     to: string,

@@ -63,17 +63,6 @@ export class EmailProcessor extends WorkerHost {
       return;
     }
 
-    // Nhánh data.otp là payload cũ còn kẹt trong queue lúc rolling deploy.
-    // Gỡ ở release sau, cùng lúc với ba field optional trong SendOtpJob.
-    if (data.otp && data.email) {
-      await this.emailService.sendOtpEmail(
-        data.email,
-        data.otp,
-        data.displayName ?? 'Valued User',
-      );
-      return;
-    }
-
     // Key hết hạn thì không còn gì đáng gửi: retry không gửi mã chết nữa.
     const otp = await this.otpService.peek(data.accountId);
     if (!otp) {

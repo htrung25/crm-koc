@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Consumer, Kafka, KafkaConfig, Producer, SASLOptions } from 'kafkajs';
+import { Kafka, KafkaConfig, Producer, SASLOptions } from 'kafkajs';
 
 const RECONNECT_INTERVAL_MS = 15_000;
 
@@ -14,7 +14,6 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(KafkaService.name);
   private kafka: Kafka | null = null;
   private producer: Producer | null = null;
-  private readonly consumers: Consumer[] = [];
   private reconnectTimer: NodeJS.Timeout | null = null;
   private isConnecting = false;
   private isDestroyed = false;
@@ -116,9 +115,6 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     this.isDestroyed = true;
     this.clearReconnectTimer();
 
-    await Promise.allSettled(
-      this.consumers.map((consumer) => consumer.disconnect()),
-    );
     if (this.producer) {
       await this.producer.disconnect().catch((err: Error) => {
         this.logger.warn(`Error disconnecting Kafka producer: ${err.message}`);
@@ -154,34 +150,5 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
       this.producer = null;
       this.scheduleReconnect();
     }
-  }
-
-  async subscribe<T = unknown>(
-    topic: string,
-    groupId: string,
-    handler: (payload: T, key?: string) => Promise<void>,
-  ): Promise<void> {
-    if (!this.kafka) {
-      this.logger.warn(`Kafka is unavailable, skip topic=${topic}`);
-      return;
-    }
-
-    const consumer = this.kafka.consumer({ groupId });
-    await consumer.connect();
-    await consumer.subscribe({ topic, fromBeginning: false });
-    await consumer.run({
-      eachMessage: async ({ message }) => {
-        try {
-          const payload = JSON.parse(message.value?.toString() ?? '{}') as T;
-          await handler(payload, message.key?.toString());
-        } catch (error) {
-          this.logger.error(
-            `Failed to process Kafka message topic=${topic}`,
-            error as Error,
-          );
-        }
-      },
-    });
-    this.consumers.push(consumer);
   }
 }

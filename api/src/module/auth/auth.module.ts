@@ -12,7 +12,6 @@ import { CreatorModule } from '../creator/creator.module';
 import { IpWhitelistModule } from '../admin/ip-whitelist.module';
 import { SecurityModule } from '../../security/security.module';
 import { OtpService } from '../../security/otp.service';
-import { RedisCacheService } from '../../infra/redis/redis.service';
 import { QueueModule } from '../../infra/queue/queue.module';
 import { PaymentModule } from '../payment/payment.module';
 
@@ -29,14 +28,8 @@ import { PaymentModule } from '../payment/payment.module';
     QueueModule,
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    LocalStrategy,
-    JwtStrategy,
-    OtpService,
-    RedisCacheService,
-  ],
+  providers: [AuthService, LocalStrategy, JwtStrategy, OtpService],
   // export để module khác dùng lại đúng instance này, không tự khai lại
-  exports: [AuthService, OtpService, RedisCacheService],
+  exports: [AuthService, OtpService],
 })
 export class AuthModule {}
