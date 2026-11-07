@@ -9,8 +9,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
 import type { RedisClientType } from 'redis';
 import { loadAuthRedisFunctions } from './redis-functions';
+import { RedisCacheService } from './redis-cache.service';
+import { REDIS_CLIENT } from '../../common/constants/redis.constants';
 
-export const REDIS_CLIENT = 'REDIS_CLIENT';
+// Giữ đường import cũ cho các file đang import REDIS_CLIENT từ đây.
+export { REDIS_CLIENT };
 
 /** Prefix key tập trung một chỗ để tránh gõ nhầm rải rác trong code. */
 export const redisKeys = {
@@ -55,8 +58,9 @@ export const redisKeys = {
         return client;
       },
     },
+    RedisCacheService,
   ],
-  exports: [REDIS_CLIENT],
+  exports: [REDIS_CLIENT, RedisCacheService],
 })
 export class RedisModule implements OnModuleDestroy {
   constructor(@Inject(REDIS_CLIENT) private readonly client: RedisClientType) {}

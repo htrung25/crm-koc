@@ -1,20 +1,18 @@
 import {
   BadRequestException,
-  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import type { RedisClientType } from 'redis';
 import {
   SYSTEM_CONFIG_GROUP_ENVIRONMENT,
   SYSTEM_CONFIG_GROUP_PREFIX,
   SYSTEM_CONFIG_KEY_PREFIX,
 } from './constants/system-config.constants';
 import { ESystemConfig } from './constants/system-config.enum';
-import { REDIS_CLIENT } from '../../infra/redis/redis.module';
+import { RedisCacheService } from '../../infra/redis/redis-cache.service';
 import { SystemConfiguration } from './entities/system-configuration.entity';
 import { UpdateSystemConfigurationItemDto } from './dto/system-configuration.dto';
 import {
@@ -29,8 +27,7 @@ export class SystemConfigurationService {
   constructor(
     @InjectRepository(SystemConfiguration)
     private readonly configRepository: Repository<SystemConfiguration>,
-    @Inject(REDIS_CLIENT)
-    private readonly redis: RedisClientType,
+    private readonly redisCache: RedisCacheService,
     configService: ConfigService,
   ) {
     // .env luôn trả chuỗi nên phải Number()
@@ -65,18 +62,11 @@ export class SystemConfigurationService {
 
   /** Cả nhóm, đã parse. Đây là đường nóng: có cache riêng theo nhóm. */
   async getByGroup(group: string): Promise<Record<string, unknown>> {
-    const cacheKey = `${SYSTEM_CONFIG_GROUP_PREFIX}${group}`;
-    const cached = await this.redis.get(cacheKey);
-    if (cached !== null) {
-      return JSON.parse(cached) as Record<string, unknown>;
-    }
-
-    const parsed = await this.getByGroupFromDatabase(group);
-
-    await this.redis.set(cacheKey, JSON.stringify(parsed), {
-      EX: this.cacheTtl,
-    });
-    return parsed;
+    return this.redisCache.getOrLoad(
+      `${SYSTEM_CONFIG_GROUP_PREFIX}${group}`,
+      this.cacheTtl,
+      () => this.getByGroupFromDatabase(group),
+    );
   }
 
   /** Quyết định duyệt phải đọc policy hiện hành, không tin cache Redis. */
@@ -152,23 +142,18 @@ export class SystemConfigurationService {
   }
 
   /** Đọc một key, cache-aside theo key. */
-  private async read(key: string): Promise<CachedConfig> {
-    const cacheKey = `${SYSTEM_CONFIG_KEY_PREFIX}${key}`;
-    const cached = await this.redis.get(cacheKey);
-    if (cached !== null) {
-      return JSON.parse(cached) as CachedConfig;
-    }
-
-    const row = await this.configRepository.findOneBy({ key });
-    if (!row) {
-      throw new NotFoundException(`configuration ${key} not found`);
-    }
-
-    const config: CachedConfig = { value: row.value, type: row.type };
-    await this.redis.set(cacheKey, JSON.stringify(config), {
-      EX: this.cacheTtl,
-    });
-    return config;
+  private read(key: string): Promise<CachedConfig> {
+    return this.redisCache.getOrLoad(
+      `${SYSTEM_CONFIG_KEY_PREFIX}${key}`,
+      this.cacheTtl,
+      async () => {
+        const row = await this.configRepository.findOneBy({ key });
+        if (!row) {
+          throw new NotFoundException(`configuration ${key} not found`);
+        }
+        return { value: row.value, type: row.type };
+      },
+    );
   }
 
   private async findByKeys(keys: string[]): Promise<SystemConfiguration[]> {
@@ -213,7 +198,7 @@ export class SystemConfigurationService {
     const groupKeys = [...new Set(rows.map((row) => row.group))].map(
       (group) => `${SYSTEM_CONFIG_GROUP_PREFIX}${group}`,
     );
-    await this.redis.del([...cacheKeys, ...groupKeys]);
+    await this.redisCache.del([...cacheKeys, ...groupKeys]);
   }
 
   private parse(value: string, type: ESystemConfig): unknown {
