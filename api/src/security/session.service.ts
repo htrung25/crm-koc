@@ -24,7 +24,6 @@ export interface AdminSession {
   email: string;
   displayName: string;
   role: ERole | null;
-  csrfToken: string;
   currentJti: string;
   createdAt: string;
   expiresAt: string;

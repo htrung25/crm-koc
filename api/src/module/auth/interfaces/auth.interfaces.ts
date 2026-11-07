@@ -7,7 +7,7 @@ import { ERole } from '../../../common/enum/roles.enum';
 
 /** Payload được ký vào JWT. */
 export interface JwtPayload {
-  /** Id riêng của từng token, dùng làm khoá blacklist khi logout. */
+  /** Id riêng của từng token. */
   jti: string;
   sub: string;
   email: string;

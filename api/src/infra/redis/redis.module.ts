@@ -7,8 +7,6 @@ import {
 } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
-// import type: isolatedModules + emitDecoratorMetadata cấm dùng type thường
-// trong chữ ký constructor đã decorate
 import type { RedisClientType } from 'redis';
 import { loadAuthRedisFunctions } from './redis-functions';
 
@@ -16,11 +14,7 @@ export const REDIS_CLIENT = 'REDIS_CLIENT';
 
 /** Prefix key tập trung một chỗ để tránh gõ nhầm rải rác trong code. */
 export const redisKeys = {
-  /** Token đã đăng xuất. TTL = thời gian còn lại của token. */
-  blacklist: (jti: string) => `bl:jti:${jti}`,
-  /** Cache account cho JwtStrategy. Xoá key này khi account đổi trạng thái. */
   account: (id: string) => `account:${id}`,
-  /** Idempotency-Key của POST tạo campaign -> id đã tạo */
   campaignIdempotency: (brandId: string, key: string) =>
     `campaign:idem:${brandId}:${key}`,
 };
