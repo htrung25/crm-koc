@@ -123,7 +123,6 @@ export class JwtAuthService {
       email: context.email,
       displayName: context.displayName,
       role: context.role,
-      csrfToken: uuidv7(),
       currentJti: jti,
       deviceId,
       loginIp: context.ipAddress ?? undefined,
@@ -142,21 +141,6 @@ export class JwtAuthService {
       sessionId,
       ...this.signPair(accountId, sessionId, jti, context.role),
     };
-  }
-
-  /**
-   * Kiểm tra access token. KHÔNG tra Redis hay DB — access token là stateless,
-   * đó cũng là lý do nó chỉ sống 15 phút.
-   */
-  validateAccessToken(token: string): AccessTokenPayload {
-    const payload = this.verify<AccessTokenPayload>(token, this.accessSecret);
-
-    // Chặn việc dùng refresh token thay cho access token
-    if (payload.type !== 'access') {
-      throw new UnauthorizedException('invalid token');
-    }
-
-    return payload;
   }
 
   /**

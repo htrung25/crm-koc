@@ -8,7 +8,6 @@ import { SessionEventService } from './session-event.service';
 import { SessionService } from './session.service';
 import { JwtAuthService } from './jwt-auth.service';
 import { AccountCacheService } from './account-cache.service';
-import { TokenBlacklistService } from './token-blacklist.service';
 import { StorageService } from '../infra/storage/storage.service';
 import { StorageLedgerService } from '../infra/storage/storage-ledger.service';
 import { StorageObject } from '../common/entities/storage-object.entity';
@@ -36,7 +35,6 @@ import { PasswordService } from './password.service';
   ],
   providers: [
     AccountCacheService,
-    TokenBlacklistService,
     SessionEventService,
     SessionService,
     JwtAuthService,
@@ -47,7 +45,6 @@ import { PasswordService } from './password.service';
   exports: [
     PasswordService,
     AccountCacheService,
-    TokenBlacklistService,
     SessionEventService,
     SessionService,
     JwtAuthService,

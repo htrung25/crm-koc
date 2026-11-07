@@ -12,7 +12,6 @@ import { CreatorModule } from '../creator/creator.module';
 import { IpWhitelistModule } from '../admin/ip-whitelist.module';
 import { SecurityModule } from '../../security/security.module';
 import { OtpService } from '../../security/otp.service';
-import { SessionGuard } from '../../security/session.guard';
 import { RedisCacheService } from '../../infra/redis/redis.service';
 import { QueueModule } from '../../infra/queue/queue.module';
 import { PaymentModule } from '../payment/payment.module';
@@ -36,11 +35,8 @@ import { PaymentModule } from '../payment/payment.module';
     JwtStrategy,
     OtpService,
     RedisCacheService,
-    // Đặt ở đây chứ không ở SecurityModule: guard cần AuthService, mà
-    // AuthModule đã import SecurityModule — khai ngược lại sẽ thành vòng tròn.
-    SessionGuard,
   ],
   // export để module khác dùng lại đúng instance này, không tự khai lại
-  exports: [AuthService, OtpService, RedisCacheService, SessionGuard],
+  exports: [AuthService, OtpService, RedisCacheService],
 })
 export class AuthModule {}

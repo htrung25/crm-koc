@@ -138,18 +138,6 @@ export class OtpService {
     return { otp };
   }
 
-  async isLocked(accountId: string): Promise<boolean> {
-    const value = await this.redis.get(`${OTP_LOCK_PREFIX}${accountId}`);
-    return value !== null;
-  }
-
-  async unlock(accountId: string): Promise<void> {
-    await Promise.all([
-      this.redis.del(`${OTP_LOCK_PREFIX}${accountId}`),
-      this.redis.del(`${OTP_RESEND_PREFIX}${accountId}`),
-    ]);
-  }
-
   async peek(accountId: string): Promise<string | null> {
     const raw = await this.redis.get(`${OTP_PENDING_PREFIX}${accountId}`);
     if (!raw) return null;
