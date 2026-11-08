@@ -1,16 +1,18 @@
 'use client';
 
 import { API_ROUTES } from '@/constants/routes';
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { useRouter } from 'next/navigation';
-import { postJson } from '@/lib/api/browser-client';
+import { ApiRequestError, postJson } from '@/lib/api/browser-client';
 import type { LoginResult, UserRole } from '@/features/auth/types';
 
 export type LoginStep = 'credentials' | 'otp';
 
 export function useLogin(expectedRole?: UserRole) {
   const router = useRouter();
+  const t = useTranslations('auth');
   const [step, setStep] = useState<LoginStep>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -92,7 +94,14 @@ export function useLogin(expectedRole?: UserRole) {
       );
       setNotice(result.message);
     } catch (err) {
-      setError((err as Error).message);
+      // 401: thử thách OTP đã hết hạn, chỉ đăng nhập lại mới mở được mã mới.
+      if (err instanceof ApiRequestError && err.status === 401) {
+        setStep('credentials');
+        setOtp('');
+        setError(t('otpExpired'));
+      } else {
+        setError((err as Error).message);
+      }
     } finally {
       setIsSubmitting(false);
     }

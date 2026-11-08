@@ -7,7 +7,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { RedSunNav } from '@/components/layout/red-sun-nav';
-import { postJson } from '@/lib/api/browser-client';
+import { ApiRequestError, postJson } from '@/lib/api/browser-client';
 import type { LoginResult } from '@/features/auth/types';
 
 const PASSWORD_REGEX =
@@ -15,6 +15,7 @@ const PASSWORD_REGEX =
 
 export function EditorialRegister() {
   const t = useTranslations('auth.register');
+  const tAuth = useTranslations('auth');
   const router = useRouter();
   const [step, setStep] = useState<'form' | 'otp' | 'success'>('form');
   const [accountType, setAccountType] = useState<'CREATOR' | 'BRAND'>(
@@ -150,7 +151,13 @@ export function EditorialRegister() {
       );
       setNotice(result.message);
     } catch (err) {
-      setError((err as Error).message);
+      // 401: thử thách OTP đã hết hạn. Tài khoản đã tạo, nên báo đăng nhập lại
+      // chứ không đưa về form đăng ký (gửi lại sẽ báo trùng email).
+      if (err instanceof ApiRequestError && err.status === 401) {
+        setError(tAuth('otpExpired'));
+      } else {
+        setError((err as Error).message);
+      }
     } finally {
       setIsSubmitting(false);
     }
