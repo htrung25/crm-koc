@@ -5,6 +5,9 @@ import sgMail from '@sendgrid/mail';
 
 const SENDGRID_SEND_TIMEOUT_MS = 10_000;
 
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -99,7 +102,7 @@ export class EmailService {
     displayName: string,
   ): Promise<void> {
     const content = `
-      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${displayName}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(displayName)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
         You are attempting to log in to the CRM-KOC platform.
       </p>
@@ -149,16 +152,16 @@ export class EmailService {
 
     let detailSection = '';
     if (opts.rejectReason) {
-      detailSection += `<p style="margin:0 0 10px;font-size:15px;color:#374151;"><strong>Reason:</strong> ${opts.rejectReason}</p>`;
+      detailSection += `<p style="margin:0 0 10px;font-size:15px;color:#374151;"><strong>Reason:</strong> ${escapeHtml(opts.rejectReason)}</p>`;
     }
     if (opts.reviewNote) {
-      detailSection += `<p style="margin:0 0 10px;font-size:15px;color:#374151;"><strong>Note:</strong> ${opts.reviewNote}</p>`;
+      detailSection += `<p style="margin:0 0 10px;font-size:15px;color:#374151;"><strong>Note:</strong> ${escapeHtml(opts.reviewNote)}</p>`;
     }
 
     const content = `
-      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${opts.displayName}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
-        Your KYC submission status has been updated to: <strong style="text-transform: uppercase;">${opts.status}</strong>.
+        Your KYC submission status has been updated to: <strong style="text-transform: uppercase;">${escapeHtml(opts.status)}</strong>.
       </p>
       ${detailSection ? `<div style="background:#f3f4f6;padding:16px;border-radius:6px;margin-bottom:16px;">${detailSection}</div>` : ''}
       <p style="margin:16px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">

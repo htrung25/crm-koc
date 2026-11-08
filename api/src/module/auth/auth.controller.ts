@@ -199,15 +199,27 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send a new login OTP, subject to a cooldown' })
   @ApiOkResponse({ type: AuthLoginPendingResponseDto })
-  @ApiUnauthorizedResponse({ description: 'Email does not match any account' })
+  @ApiUnauthorizedResponse({
+    description: 'No pending OTP challenge for this email; log in again',
+  })
   @ApiForbiddenResponse({ description: 'OTP is locked' })
   @ApiTooManyRequestsResponse({ description: 'Cooldown has not elapsed yet' })
   async resendOtp(
     @Body() dto: AuthResendOtpDto,
     @Request() request: ExpressRequest,
   ): Promise<AuthLoginPendingResponseDto> {
-    const account = await this.requireAccountByEmail(dto.email);
-    const result = await this.otpService.resend(account.id);
+    // Email lạ và thử thách đã hết hạn trả cùng một câu để không lộ email nào
+    // tồn tại. Các nhánh sau chỉ tới được khi đã qua bước mật khẩu.
+    const found = await this.authService.findByEmail(dto.email);
+    const result = found
+      ? await this.otpService.resend(found.id)
+      : EOtpResult.EXPIRED;
+    if (!found || result === EOtpResult.EXPIRED) {
+      throw new UnauthorizedException('otp has expired, log in again');
+    }
+
+    const { password: _password, ...account } = found;
+    this.assertUsable(account);
     const ipAddress = extractClientIp(request);
     const userAgent = request.headers['user-agent'];
 

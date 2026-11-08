@@ -30,6 +30,11 @@ async function bootstrap() {
   const corsOrigin = configService.get<string>('CORS_ORIGIN', '*');
   const corsCredentials =
     configService.get<string>('CORS_CREDENTIALS', 'true') !== 'false';
+  // '*' kèm credentials thành phản chiếu mọi origin: trang lạ gọi API được
+  // bằng phiên của người dùng.
+  if (isProduction && corsOrigin.includes('*')) {
+    throw new Error('CORS_ORIGIN must list explicit origins in production');
+  }
 
   app.enableCors({
     origin:
