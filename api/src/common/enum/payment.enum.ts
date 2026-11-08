@@ -7,17 +7,6 @@ export enum EWithdrawalStatus {
   CANCELLED = 6,
 }
 
-export enum EPaymentMethod {
-  VNPAY = 'vnpay',
-  MOMO = 'momo',
-  CREDIT_CARD = 'credit_card',
-  COD = 'cod',
-}
-
-export enum ECurency {
-  VND = 'VND',
-}
-
 export enum EDepositMethod {
   SEPAY = 1,
   VNPAY = 2,
