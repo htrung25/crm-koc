@@ -26,7 +26,8 @@
       "code": "Mã xác thực",
       "submit": "Xác nhận",
       "resend": "Gửi lại mã",
-      "invalidCode": "Mã OTP gồm 6 chữ số"
+      "invalidCode": "Mã OTP gồm 6 chữ số",
+      "expired": "Mã OTP đã hết hạn. Vui lòng đăng nhập lại để nhận mã mới."
     },
     "logout": "Đăng xuất",
     "sessionExpired": "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."

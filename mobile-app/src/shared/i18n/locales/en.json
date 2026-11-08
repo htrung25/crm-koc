@@ -26,7 +26,8 @@
       "code": "Verification code",
       "submit": "Verify",
       "resend": "Resend code",
-      "invalidCode": "The OTP code has 6 digits"
+      "invalidCode": "The OTP code has 6 digits",
+      "expired": "Your OTP has expired. Please sign in again to get a new code."
     },
     "logout": "Sign out",
     "sessionExpired": "Your session has expired, please sign in again."

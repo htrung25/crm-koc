@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 
+import { toApiError } from '@/shared/api';
 import { useTheme } from '@/shared/theme';
 import { Button, OtpInput } from '@/shared/ui';
 
@@ -26,6 +28,16 @@ export function OtpForm({ email }: { email: string }) {
   });
 
   const submit = handleSubmit((values) => verifyOtp.mutate(values));
+
+  // 401: thử thách OTP đã hết hạn, chỉ đăng nhập lại mới mở được mã mới.
+  const resend = () =>
+    resendOtp.mutate(email, {
+      onError: (error) => {
+        if (toApiError(error).status !== 401) return;
+        Alert.alert(t('auth.otp.expired'));
+        router.replace('/sign-in');
+      },
+    });
 
   return (
     <View style={{ gap: spacing.md }}>
@@ -56,7 +68,7 @@ export function OtpForm({ email }: { email: string }) {
         title={t('auth.otp.resend')}
         variant="ghost"
         loading={resendOtp.isPending}
-        onPress={() => resendOtp.mutate(email)}
+        onPress={resend}
       />
     </View>
   );

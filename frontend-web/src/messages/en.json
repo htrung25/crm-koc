@@ -510,6 +510,7 @@
     }
   },
   "auth": {
+    "otpExpired": "Your OTP has expired. Please sign in again to get a new code.",
     "login": {
       "heroSubtitle": "A workspace for creative campaign management — automating sample seeding and optimizing collaboration performance for brands and KOCs.",
       "heroQuote": "Running CRM-KOC is smooth and intuitive, helping brands grow 3.5x ROI on every campaign.",
