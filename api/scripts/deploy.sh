@@ -26,6 +26,10 @@ if [ "${#missing[@]}" -gt 0 ]; then
   printf 'Thiếu CI/CD variable cho %s: %s\n' "$stack" "${missing[*]}" >&2
   exit 1
 fi
+# Chặn ở đây để pipeline dừng trước khi đụng server; api cũng từ chối boot.
+case "$CORS_ORIGIN" in
+  *'*'*) echo "CORS_ORIGIN của $stack không được chứa '*'" >&2; exit 1 ;;
+esac
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

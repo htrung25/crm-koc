@@ -155,7 +155,7 @@
             }
           },
           "401": {
-            "description": "Email does not match any account"
+            "description": "No pending OTP challenge for this email; log in again"
           },
           "403": {
             "description": "OTP is locked"

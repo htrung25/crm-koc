@@ -91,7 +91,17 @@ export class OtpService {
 
   async resend(
     accountId: string,
-  ): Promise<{ otp: string } | EOtpResult.LOCKED | EOtpResult.COOLDOWN> {
+  ): Promise<
+    | { otp: string }
+    | EOtpResult.EXPIRED
+    | EOtpResult.LOCKED
+    | EOtpResult.COOLDOWN
+  > {
+    const pending = await this.redis.exists(
+      `${OTP_PENDING_PREFIX}${accountId}`,
+    );
+    if (!pending) return EOtpResult.EXPIRED;
+
     const lockValue = await this.redis.get(`${OTP_LOCK_PREFIX}${accountId}`);
     if (lockValue !== null) return EOtpResult.LOCKED;
 

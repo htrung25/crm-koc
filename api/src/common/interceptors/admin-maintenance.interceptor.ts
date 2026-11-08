@@ -14,20 +14,15 @@ import { ERole } from '../enum/roles.enum';
 import { SystemConfigurationService } from '../../module/system-configuration/system-configuration.service';
 import { AuthenticatedAccount } from '../../module/auth/types/authenticated.types';
 
-/** Kiểu thật của request sau khi guard chạy — guard luôn chạy TRƯỚC interceptor. */
 type MaintenanceRequest = Request & { user?: AuthenticatedAccount };
 
-/**
- * Đường luôn cho qua kể cả khi đang bảo trì
- * Endpoint sửa cấu hình không cần ở đây vì admin đã được miễn trừ theo vai trò.
- */
+// Đường luôn cho qua kể cả khi đang bảo trì
 const ALWAYS_ALLOWED_PATHS = [
   '/login/admin',
   '/verify-otp',
   '/resend-otp',
   '/logout',
-  // Health phải sống cả khi đang bảo trì, nếu không deploy gate và Uptime Kuma
-  // sẽ hiểu nhầm là app chết.
+  '/payment/webhooks/sepay',
   '/health',
   '/health/ready',
 ];
