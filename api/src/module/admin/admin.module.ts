@@ -26,6 +26,9 @@ import { IpWhitelistModule } from './ip-whitelist.module';
 import { AuditLogController } from './audit-log.controller';
 import { AuditLogService } from './audit-log.service';
 import { AuditLog } from './entities/audit-log.entity';
+import { CollaborationModule } from '../collaboration/collaboration.module';
+import { AdminCollaborationController } from './admin-collaboration.controller';
+import { AdminCollaborationService } from './admin-collaboration.service';
 
 @Module({
   imports: [
@@ -43,8 +46,10 @@ import { AuditLog } from './entities/audit-log.entity';
     BrandModule,
     KycModule,
     PaymentModule,
+    CollaborationModule,
   ],
   controllers: [
+    AdminCollaborationController,
     AdminController,
     AdminProfileController,
     BrandListController,
@@ -61,6 +66,7 @@ import { AuditLog } from './entities/audit-log.entity';
     SuperAdminGuard,
     AuditLogService,
     CampaignReviewService,
+    AdminCollaborationService,
   ],
   exports: [AdminService, AdminProfileService, AuditLogService],
 })
