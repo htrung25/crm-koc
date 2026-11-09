@@ -20,8 +20,18 @@ export enum ELoginAction {
   APPROVE = 'approve',
   REJECT = 'reject',
 }
+
+// Admin xử lý lệnh rút tiền
+export enum EWithdrawalAuditAction {
+  PROCESSING = 'withdrawal_processing',
+  RELEASE = 'withdrawal_release',
+  COMPLETE = 'withdrawal_complete',
+  REJECT = 'withdrawal_reject',
+  FAIL = 'withdrawal_fail',
+}
+
 /** Tập mọi action, dùng cho cột `action` vốn chỉ là varchar. */
-export type EAuditLogAction = ELoginAction;
+export type EAuditLogAction = ELoginAction | EWithdrawalAuditAction;
 
 /**
  * Cặp category–action hợp lệ. Dùng ở chữ ký hàm ghi audit để cặp lệch nhau bị
@@ -30,9 +40,13 @@ export type EAuditLogAction = ELoginAction;
 /** Danh sách runtime cho validate query: EAuditLogAction là type, không dò được. */
 export const AUDIT_LOG_ACTIONS: EAuditLogAction[] = [
   ...Object.values(ELoginAction),
+  ...Object.values(EWithdrawalAuditAction),
 ];
 
 export type AuditLogEvent =
   | { category: EAuditLogCategory.LOGIN; action: ELoginAction }
   | { category: EAuditLogCategory.AUDIT; action: ELoginAction }
-  | { category: EAuditLogCategory.APPROVAL; action: ELoginAction };
+  | {
+      category: EAuditLogCategory.APPROVAL;
+      action: ELoginAction | EWithdrawalAuditAction;
+    };

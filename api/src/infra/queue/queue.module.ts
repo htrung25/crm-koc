@@ -6,6 +6,7 @@ import {
   QUEUE_CAMPAIGN,
   QUEUE_EMAIL,
   QUEUE_KYC,
+  QUEUE_PAYMENT,
   QUEUE_STORAGE,
 } from './queue-names';
 import { StorageQueueService } from '../storage/storage-queue.service';
@@ -37,6 +38,7 @@ import { StorageQueueService } from '../storage/storage-queue.service';
       { name: QUEUE_STORAGE },
       { name: QUEUE_KYC },
       { name: QUEUE_CAMPAIGN },
+      { name: QUEUE_PAYMENT },
     ),
   ],
   providers: [EmailQueueService, StorageQueueService],

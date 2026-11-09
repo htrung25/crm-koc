@@ -14,9 +14,19 @@ import { OtpService } from '../../../security/otp.service';
 import {
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
+  JOB_SEND_WITHDRAWAL_OVERDUE,
+  JOB_SEND_WITHDRAWAL_REJECTED,
   QUEUE_EMAIL,
 } from '../../queue/queue-names';
-import type { SendKycStatusJob, SendOtpJob } from '../types/email-job.types';
+import type {
+  SendKycStatusJob,
+  SendOtpJob,
+  WithdrawalEmailJob,
+} from '../types/email-job.types';
+import { Withdrawal } from '../../../module/payment/entities/withdrawal.entity';
+import { EWithdrawalStatus } from '../../../common/enum/payment.enum';
+import { EAdminRole } from '../../../module/admin/constants/admin-roles.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../../common/constants/account.constants';
 
 const EMAIL_PROCESSOR_CONCURRENCY = 5;
 // Dài hơn timeout SendGrid 10s; mọi ghi hoàn tất/nhả lease đều ràng token.
@@ -35,6 +45,8 @@ export class EmailProcessor extends WorkerHost {
     @InjectRepository(AuthEntity)
     private readonly accountRepository: Repository<AuthEntity>,
     private readonly otpService: OtpService,
+    @InjectRepository(Withdrawal)
+    private readonly withdrawalRepository: Repository<Withdrawal>,
   ) {
     super();
     this.otpTtlSeconds = Number(configService.get('OTP_TTL_SECONDS', 300));
@@ -46,6 +58,10 @@ export class EmailProcessor extends WorkerHost {
         return this.sendOtp(job);
       case JOB_SEND_KYC_STATUS:
         return this.sendKycStatus(job);
+      case JOB_SEND_WITHDRAWAL_REJECTED:
+        return this.sendWithdrawalRejected(job);
+      case JOB_SEND_WITHDRAWAL_OVERDUE:
+        return this.sendWithdrawalOverdue(job);
       default:
         this.logger.warn(`unrecognized email job: ${job.name}`);
     }
@@ -165,6 +181,69 @@ export class EmailProcessor extends WorkerHost {
       // Không nhả claim mới của worker khác. Nếu DB chết, lease tự hết hạn.
       await this.releaseClaim(submissionId, claimToken);
     }
+  }
+
+  private async sendWithdrawalRejected(job: Job): Promise<void> {
+    const { withdrawalId } = job.data as WithdrawalEmailJob;
+    const withdrawal = await this.withdrawalRepository.findOneBy({
+      id: withdrawalId,
+      status: EWithdrawalStatus.REJECTED,
+    });
+    if (!withdrawal?.rejectReason) return;
+
+    const account = await this.accountRepository.findOne({
+      where: { id: withdrawal.accountId },
+      select: { email: true, name: true },
+    });
+    if (!account?.email) {
+      this.logger.warn(`account of withdrawal ${withdrawalId} has no email`);
+      return;
+    }
+
+    await this.emailService.sendWithdrawalRejected({
+      to: account.email,
+      displayName: account.name || 'Valued User',
+      transactionCode: withdrawal.transactionCode,
+      amount: withdrawal.amount,
+      rejectReason: withdrawal.rejectReason,
+    });
+  }
+
+  // Lệnh đã rời PROCESSING lúc job chạy thì thôi, không cảnh báo nhầm.
+  private async sendWithdrawalOverdue(job: Job): Promise<void> {
+    const { withdrawalId } = job.data as WithdrawalEmailJob;
+    const withdrawal = await this.withdrawalRepository.findOneBy({
+      id: withdrawalId,
+      status: EWithdrawalStatus.PROCESSING,
+    });
+    if (!withdrawal?.processingStartedAt) return;
+
+    const rows = await this.accountRepository.query<
+      { email: string; claimer: boolean; blocked: boolean }[]
+    >(
+      `
+      SELECT a."email", a."id" = $1 AS claimer, a."status" = ANY($3::smallint[]) AS blocked
+        FROM "accounts" a
+        LEFT JOIN "admin_users" au ON au."account_id" = a."id"
+       WHERE a."id" = $1 OR au."admin_role" = $2
+      `,
+      [withdrawal.reviewedBy, EAdminRole.SUPER_ADMIN, BLOCKED_ACCOUNT_STATUSES],
+    );
+    const to = rows.filter((r) => !r.blocked).map((r) => r.email);
+    if (to.length === 0) {
+      this.logger.error(
+        `overdue withdrawal ${withdrawalId} has no active recipient`,
+      );
+      return;
+    }
+
+    await this.emailService.sendWithdrawalOverdue({
+      to,
+      transactionCode: withdrawal.transactionCode,
+      amount: withdrawal.amount,
+      claimedByEmail: rows.find((r) => r.claimer)?.email ?? null,
+      processingStartedAt: withdrawal.processingStartedAt,
+    });
   }
 
   private async releaseClaim(

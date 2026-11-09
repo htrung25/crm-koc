@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -33,9 +34,12 @@ import { SystemConfigurationService } from '../system-configuration/system-confi
 import { KycService } from '../kyc/kyc.service';
 import {
   WITHDRAWAL_CODE_ALPHABET,
+  WITHDRAWAL_CODE_ATTEMPTS,
   WITHDRAWAL_CODE_LENGTH,
   WITHDRAWAL_CODE_PREFIX,
   WITHDRAWAL_FEE_PERCENT_KEY,
+  WITHDRAWAL_MAX_AMOUNT_KEY,
+  WITHDRAWAL_MIN_AMOUNT_KEY,
   WITHDRAWAL_USER_FIELDS,
 } from './constants/payment.constants';
 import type { WithdrawalItem } from './types/payment.types';
@@ -81,21 +85,38 @@ export class WithdrawalService {
       }
     }
 
-    try {
-      return await this.insertWithdrawal(accountId, dto, idempotencyKey);
-    } catch (error) {
-      // Request song song cùng key: bên kia thắng, transaction bên này đã
-      // rollback nên ví không bị trừ hai lần; trả về lệnh của bên thắng.
-      if (
-        idempotencyKey &&
-        uniqueViolationOf(error) === 'UQ_withdrawals_account_idempotency'
-      ) {
-        return this.withdrawalRepository.findOneByOrFail({
-          accountId,
-          idempotencyKey,
-        });
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.insertWithdrawal(accountId, dto, idempotencyKey);
+      } catch (error) {
+        const constraint = uniqueViolationOf(error);
+        // Request song song cùng key: bên kia thắng, transaction bên này đã
+        // rollback nên ví không bị trừ hai lần; trả về lệnh của bên thắng.
+        if (
+          idempotencyKey &&
+          constraint === 'UQ_withdrawals_account_idempotency'
+        ) {
+          return this.withdrawalRepository.findOneByOrFail({
+            accountId,
+            idempotencyKey,
+          });
+        }
+        if (constraint === 'UQ_withdrawals_account_open') {
+          throw new ConflictException({
+            businessCode: EBusinessCode.WITHDRAWAL_ALREADY_OPEN,
+            message:
+              'a withdrawal is already pending or processing, contact support to cancel it',
+          });
+        }
+        // Đụng mã giao dịch: cả transaction đã rollback (ví chưa bị trừ), sinh mã mới làm lại.
+        if (
+          constraint === 'UQ_withdrawals_transaction_code' &&
+          attempt < WITHDRAWAL_CODE_ATTEMPTS
+        ) {
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
   }
 
@@ -116,6 +137,22 @@ export class WithdrawalService {
     const amountCents = toCents(dto.amount);
     if (amountCents <= 0n) {
       throw new BadRequestException('amount must be greater than 0');
+    }
+    const [minCents, maxCents] = await Promise.all([
+      this.amountLimit(WITHDRAWAL_MIN_AMOUNT_KEY),
+      this.amountLimit(WITHDRAWAL_MAX_AMOUNT_KEY),
+    ]);
+    if (amountCents < minCents) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.WITHDRAWAL_AMOUNT_TOO_SMALL,
+        message: `amount must be at least ${fromCents(minCents)}`,
+      });
+    }
+    if (amountCents > maxCents) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.WITHDRAWAL_AMOUNT_TOO_LARGE,
+        message: `amount must be at most ${fromCents(maxCents)}`,
+      });
     }
     const feeCents = percentOf(amountCents, await this.feePercent());
     if (feeCents >= amountCents) {
@@ -184,8 +221,15 @@ export class WithdrawalService {
     return percent;
   }
 
-  // ponytail: 32^10 ≈ 1e15 mã; đụng nhau thì transaction rollback và trả 500,
-  // thêm vòng thử lại (cần savepoint) khi lượng lệnh rút đủ lớn.
+  private async amountLimit(key: string): Promise<bigint> {
+    const value = await this.configService.getNumber(key);
+    // Config hỏng thì dừng, không mở cửa rút với hạn mức đoán mò.
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      throw new ServiceUnavailableException(`${key} is misconfigured`);
+    }
+    return toCents(String(value));
+  }
+
   private generateCode(): string {
     const bytes = randomBytes(WITHDRAWAL_CODE_LENGTH);
     let code = '';

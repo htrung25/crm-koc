@@ -26,6 +26,15 @@ import { IpWhitelistModule } from './ip-whitelist.module';
 import { AuditLogController } from './audit-log.controller';
 import { AuditLogService } from './audit-log.service';
 import { AuditLog } from './entities/audit-log.entity';
+import { CollaborationModule } from '../collaboration/collaboration.module';
+import { AdminCollaborationController } from './admin-collaboration.controller';
+import { AdminCollaborationService } from './admin-collaboration.service';
+import { AdminWithdrawalController } from './admin-withdrawal.controller';
+import { AdminWithdrawalService } from './admin-withdrawal.service';
+import { Withdrawal } from '../payment/entities/withdrawal.entity';
+import { Wallet } from '../payment/entities/wallet.entity';
+import { WalletTransaction } from '../payment/entities/wallet-transaction.entity';
+import { QueueModule } from '../../infra/queue/queue.module';
 
 @Module({
   imports: [
@@ -36,6 +45,9 @@ import { AuditLog } from './entities/audit-log.entity';
       Campaign,
       CampaignCategory,
       CampaignReviewSubmission,
+      Withdrawal,
+      Wallet,
+      WalletTransaction,
     ]),
     SecurityModule,
     IpWhitelistModule,
@@ -43,8 +55,12 @@ import { AuditLog } from './entities/audit-log.entity';
     BrandModule,
     KycModule,
     PaymentModule,
+    CollaborationModule,
+    QueueModule,
   ],
   controllers: [
+    AdminCollaborationController,
+    AdminWithdrawalController,
     AdminController,
     AdminProfileController,
     BrandListController,
@@ -61,6 +77,8 @@ import { AuditLog } from './entities/audit-log.entity';
     SuperAdminGuard,
     AuditLogService,
     CampaignReviewService,
+    AdminCollaborationService,
+    AdminWithdrawalService,
   ],
   exports: [AdminService, AdminProfileService, AuditLogService],
 })

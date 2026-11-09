@@ -23,6 +23,10 @@ export const WITHDRAWAL_SORT_FIELDS = [
 export const PAYMENT_ROLES: readonly ERole[] = [ERole.CREATOR, ERole.BRAND];
 
 export const WITHDRAWAL_FEE_PERCENT_KEY = 'withdrawal.fee_percent';
+export const WITHDRAWAL_MIN_AMOUNT_KEY = 'withdrawal.min_amount';
+export const WITHDRAWAL_MAX_AMOUNT_KEY = 'withdrawal.max_amount';
+export const WITHDRAWAL_PROCESSING_TTL_KEY =
+  'withdrawal.processing_ttl_minutes';
 
 export const WITHDRAWAL_IDEMPOTENCY_HEADER = 'Idempotency-Key';
 /** Khớp varchar(128) của withdrawals.idempotency_key. */
@@ -55,6 +59,8 @@ export const WITHDRAWAL_USER_FIELDS = [
 export const WITHDRAWAL_CODE_PREFIX = 'WD-';
 export const WITHDRAWAL_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const WITHDRAWAL_CODE_LENGTH = 10;
+// Mã rút tiền tối đa 5 lần
+export const WITHDRAWAL_CODE_ATTEMPTS = 5;
 
 // Chuyển khoản ngân hàng chỉ nhận số nguyên VND.
 export const DEPOSIT_AMOUNT_PATTERN = /^\d{1,13}$/;
@@ -71,3 +77,5 @@ export const SEPAY_TRANSFER_IN = 'in';
 
 // Số escrow hết hạn đóng mỗi lượt job; còn dư thì lượt 15 phút sau làm tiếp.
 export const EXPIRED_ESCROW_BATCH = 200;
+
+export const OVERDUE_WITHDRAWAL_BATCH = 200;

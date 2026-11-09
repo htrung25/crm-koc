@@ -432,6 +432,659 @@
         ]
       }
     },
+    "/admin/collaborations": {
+      "get": {
+        "operationId": "AdminCollaborationController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ECollaborationStatus"
+            }
+          },
+          {
+            "name": "creatorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "campaignId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 500000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 5000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "createdAt",
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "status",
+                "agreedPrice",
+                "completedAt"
+              ]
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ESortOrder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CollaborationDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed filter or sort value"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List all collaborations, paginated",
+        "tags": [
+          "Admin-Collaboration"
+        ]
+      }
+    },
+    "/admin/collaborations/{id}": {
+      "get": {
+        "operationId": "AdminCollaborationController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role"
+          },
+          "404": {
+            "description": "Collaboration not found"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "One collaboration",
+        "tags": [
+          "Admin-Collaboration"
+        ]
+      }
+    },
+    "/admin/collaborations/{id}/resolve": {
+      "post": {
+        "description": "Chỉ áp dụng cho hợp tác DISPUTED. completed: trả tiền cho creator; cancelled: nhả suất ký quỹ về campaign; active: trả bài cho creator làm lại.",
+        "operationId": "AdminCollaborationController_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body, or collaboration is not disputed"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role"
+          },
+          "404": {
+            "description": "Collaboration not found"
+          },
+          "409": {
+            "description": "Someone else changed the status first"
+          },
+          "422": {
+            "description": "Already paid out, only completed is allowed"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Resolve a disputed collaboration",
+        "tags": [
+          "Admin-Collaboration"
+        ]
+      }
+    },
+    "/admin/withdrawals": {
+      "get": {
+        "description": "Without status: pending + processing, oldest first. Filter by status, account and created date.",
+        "operationId": "AdminWithdrawalController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Omit to get the open queue (pending + processing)",
+            "schema": {
+              "$ref": "#/components/schemas/EWithdrawalStatus"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated withdrawals"
+          },
+          "400": {
+            "description": "Malformed filter value"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Withdrawal queue",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}": {
+      "get": {
+        "operationId": "AdminWithdrawalController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawal detail"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Withdrawal with bank snapshot and ledger row",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}/processing": {
+      "post": {
+        "description": "pending -> processing. Starts the processing deadline (withdrawal.processing_ttl_minutes); past it, the claimer and super admins get an hourly reminder email.",
+        "operationId": "AdminWithdrawalController_claim",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawal is processing, claimed by you"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          },
+          "409": {
+            "description": "Withdrawal is not pending"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Claim a pending withdrawal before transferring money",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}/release": {
+      "post": {
+        "description": "processing -> pending so another admin can claim it.",
+        "operationId": "AdminWithdrawalController_release",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Withdrawal is pending again"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          },
+          "409": {
+            "description": "Withdrawal is not processing"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Unclaim a stuck withdrawal. Super admin only",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}/complete": {
+      "post": {
+        "description": "processing -> completed. Only the claimer or a super admin. Locked balance is reduced by amount.",
+        "operationId": "AdminWithdrawalController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWithdrawalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Withdrawal completed"
+          },
+          "400": {
+            "description": "Missing bankTransactionId"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          },
+          "409": {
+            "description": "Withdrawal is not processing, or bankTransactionId is already used"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Confirm the money was transferred",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}/reject": {
+      "post": {
+        "description": "pending/processing -> rejected. A processing withdrawal: only the claimer or a super admin. Also used when the user asks support to cancel. The user gets an email.",
+        "operationId": "AdminWithdrawalController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectWithdrawalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Withdrawal rejected, amount refunded"
+          },
+          "400": {
+            "description": "Missing rejectReason"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          },
+          "409": {
+            "description": "Withdrawal is already closed"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Reject and refund to the wallet",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
+    "/admin/withdrawals/{id}/fail": {
+      "post": {
+        "description": "processing -> failed only (never from completed). Only the claimer or a super admin.",
+        "operationId": "AdminWithdrawalController_fail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FailWithdrawalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Withdrawal failed, amount refunded"
+          },
+          "400": {
+            "description": "Missing adminNote"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Withdrawal does not exist"
+          },
+          "409": {
+            "description": "Withdrawal is not processing"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Mark the transfer as failed and refund to the wallet",
+        "tags": [
+          "Admin-Withdrawal"
+        ]
+      }
+    },
     "/admin/admin-user": {
       "get": {
         "operationId": "AdminController_findAll",
@@ -1645,7 +2298,12 @@
                 "update",
                 "delete",
                 "approve",
-                "reject"
+                "reject",
+                "withdrawal_processing",
+                "withdrawal_release",
+                "withdrawal_complete",
+                "withdrawal_reject",
+                "withdrawal_fail"
               ]
             }
           },
@@ -3723,13 +4381,16 @@
             "description": "Token is missing, invalid or expired"
           },
           "403": {
-            "description": "Not a creator or brand account"
+            "description": "Not a creator or brand account, or KYC not verified (8001)"
           },
           "404": {
             "description": "Bank account does not exist"
           },
+          "409": {
+            "description": "A withdrawal is already pending or processing (8004). Users cannot cancel; support rejects it"
+          },
           "422": {
-            "description": "Available balance is not enough"
+            "description": "Available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)"
           }
         },
         "security": [
@@ -4061,609 +4722,6 @@
         "summary": "List my wallet transactions",
         "tags": [
           "Wallet"
-        ]
-      }
-    },
-    "/creator/profile/me": {
-      "get": {
-        "operationId": "CreatorProfileController_getMe",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatorProfileResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Not a creator account"
-          },
-          "404": {
-            "description": "Account has no profile yet"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Your own creator profile",
-        "tags": [
-          "Creator-Profile"
-        ]
-      },
-      "patch": {
-        "operationId": "CreatorProfileController_updateMe",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateCreatorProfileDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatorProfileResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Not a creator account"
-          },
-          "404": {
-            "description": "Account has no profile yet"
-          },
-          "409": {
-            "description": "Email already taken"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Partially update your own creator profile",
-        "tags": [
-          "Creator-Profile"
-        ]
-      }
-    },
-    "/creator/profile/me/change-password": {
-      "patch": {
-        "operationId": "CreatorProfileController_changePassword",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangePasswordDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "New password is weak, or same as the current one"
-          },
-          "401": {
-            "description": "Token invalid, or current password is incorrect"
-          },
-          "403": {
-            "description": "Not a creator account"
-          },
-          "404": {
-            "description": "Account not found"
-          },
-          "429": {
-            "description": "Too many attempts"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Change your own password. Revokes every OTHER session, keeps this one",
-        "tags": [
-          "Creator-Profile"
-        ]
-      }
-    },
-    "/social/connections": {
-      "get": {
-        "operationId": "SocialConnectionsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SocialConnectionDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token thiếu, sai hoặc hết hạn"
-          },
-          "403": {
-            "description": "Không phải tài khoản creator"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Danh sách tài khoản mạng xã hội đã kết nối",
-        "tags": [
-          "Creator-SocialConnections"
-        ]
-      }
-    },
-    "/social/{platform}/authorize": {
-      "get": {
-        "operationId": "SocialConnectionsController_authorize",
-        "parameters": [
-          {
-            "name": "platform",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": [
-                "tiktok",
-                "instagram",
-                "youtube",
-                "facebook"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "authorizationUrl": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token thiếu, sai hoặc hết hạn"
-          },
-          "403": {
-            "description": "Không phải tài khoản creator"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Lấy URL chuyển hướng để bắt đầu luồng OAuth",
-        "tags": [
-          "Creator-SocialConnections"
-        ]
-      }
-    },
-    "/social/{platform}/callback": {
-      "post": {
-        "operationId": "SocialConnectionsController_callback",
-        "parameters": [
-          {
-            "name": "platform",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": [
-                "tiktok",
-                "instagram",
-                "youtube",
-                "facebook"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SocialOAuthCallbackDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SocialConnectionDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "State hết hạn, sai, hoặc token hỏng"
-          },
-          "403": {
-            "description": "State thuộc về creator khác, hoặc không phải creator"
-          },
-          "409": {
-            "description": "Tài khoản mạng xã hội này đã thuộc creator khác"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Hoàn tất luồng OAuth và lưu kết nối",
-        "tags": [
-          "Creator-SocialConnections"
-        ]
-      }
-    },
-    "/social/connections/{platform}": {
-      "delete": {
-        "operationId": "SocialConnectionsController_disconnect",
-        "parameters": [
-          {
-            "name": "platform",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": [
-                "tiktok",
-                "instagram",
-                "youtube",
-                "facebook"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Đã ngắt kết nối"
-          },
-          "401": {
-            "description": "Token thiếu, sai hoặc hết hạn"
-          },
-          "403": {
-            "description": "Không phải tài khoản creator"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Ngắt kết nối một nền tảng",
-        "tags": [
-          "Creator-SocialConnections"
-        ]
-      }
-    },
-    "/admin/collaborations": {
-      "get": {
-        "operationId": "AdminCollaborationController_findAll",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "example": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/ECollaborationStatus"
-            }
-          },
-          {
-            "name": "creatorId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "campaignId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdFrom",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-01-01",
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdTo",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date",
-              "example": "2026-12-31",
-              "type": "string"
-            }
-          },
-          {
-            "name": "minPrice",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "example": 500000,
-              "type": "number"
-            }
-          },
-          {
-            "name": "maxPrice",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "example": 5000000,
-              "type": "number"
-            }
-          },
-          {
-            "name": "sortBy",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "createdAt",
-              "type": "string",
-              "enum": [
-                "createdAt",
-                "updatedAt",
-                "status",
-                "agreedPrice",
-                "completedAt"
-              ]
-            }
-          },
-          {
-            "name": "sortOrder",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/ESortOrder"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/FilterResponseDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/CollaborationDto"
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed filter or sort value"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Requires admin role"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "List all collaborations, paginated",
-        "tags": [
-          "Admin-Collaboration"
-        ]
-      }
-    },
-    "/admin/collaborations/{id}": {
-      "get": {
-        "operationId": "AdminCollaborationController_findOne",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollaborationDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Requires admin role"
-          },
-          "404": {
-            "description": "Collaboration not found"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "One collaboration",
-        "tags": [
-          "Admin-Collaboration"
-        ]
-      }
-    },
-    "/admin/collaborations/{id}/resolve": {
-      "post": {
-        "description": "Chỉ áp dụng cho hợp tác DISPUTED. completed: trả tiền cho creator; cancelled: nhả suất ký quỹ về campaign; active: trả bài cho creator làm lại.",
-        "operationId": "AdminCollaborationController_resolve",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResolveDisputeDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollaborationDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Malformed body, or collaboration is not disputed"
-          },
-          "401": {
-            "description": "Token is missing, invalid or expired"
-          },
-          "403": {
-            "description": "Requires admin role"
-          },
-          "404": {
-            "description": "Collaboration not found"
-          },
-          "409": {
-            "description": "Someone else changed the status first"
-          },
-          "422": {
-            "description": "Already paid out, only completed is allowed"
-          }
-        },
-        "security": [
-          {
-            "access-token": []
-          }
-        ],
-        "summary": "Resolve a disputed collaboration",
-        "tags": [
-          "Admin-Collaboration"
         ]
       }
     },
@@ -5896,6 +5954,335 @@
         ]
       }
     },
+    "/creator/profile/me": {
+      "get": {
+        "operationId": "CreatorProfileController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorProfileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator account"
+          },
+          "404": {
+            "description": "Account has no profile yet"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Your own creator profile",
+        "tags": [
+          "Creator-Profile"
+        ]
+      },
+      "patch": {
+        "operationId": "CreatorProfileController_updateMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCreatorProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatorProfileResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Not a creator account"
+          },
+          "404": {
+            "description": "Account has no profile yet"
+          },
+          "409": {
+            "description": "Email already taken"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Partially update your own creator profile",
+        "tags": [
+          "Creator-Profile"
+        ]
+      }
+    },
+    "/creator/profile/me/change-password": {
+      "patch": {
+        "operationId": "CreatorProfileController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "New password is weak, or same as the current one"
+          },
+          "401": {
+            "description": "Token invalid, or current password is incorrect"
+          },
+          "403": {
+            "description": "Not a creator account"
+          },
+          "404": {
+            "description": "Account not found"
+          },
+          "429": {
+            "description": "Too many attempts"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Change your own password. Revokes every OTHER session, keeps this one",
+        "tags": [
+          "Creator-Profile"
+        ]
+      }
+    },
+    "/social/connections": {
+      "get": {
+        "operationId": "SocialConnectionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SocialConnectionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token thiếu, sai hoặc hết hạn"
+          },
+          "403": {
+            "description": "Không phải tài khoản creator"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Danh sách tài khoản mạng xã hội đã kết nối",
+        "tags": [
+          "Creator-SocialConnections"
+        ]
+      }
+    },
+    "/social/{platform}/authorize": {
+      "get": {
+        "operationId": "SocialConnectionsController_authorize",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "authorizationUrl": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token thiếu, sai hoặc hết hạn"
+          },
+          "403": {
+            "description": "Không phải tài khoản creator"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Lấy URL chuyển hướng để bắt đầu luồng OAuth",
+        "tags": [
+          "Creator-SocialConnections"
+        ]
+      }
+    },
+    "/social/{platform}/callback": {
+      "post": {
+        "operationId": "SocialConnectionsController_callback",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialOAuthCallbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialConnectionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "State hết hạn, sai, hoặc token hỏng"
+          },
+          "403": {
+            "description": "State thuộc về creator khác, hoặc không phải creator"
+          },
+          "409": {
+            "description": "Tài khoản mạng xã hội này đã thuộc creator khác"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Hoàn tất luồng OAuth và lưu kết nối",
+        "tags": [
+          "Creator-SocialConnections"
+        ]
+      }
+    },
+    "/social/connections/{platform}": {
+      "delete": {
+        "operationId": "SocialConnectionsController_disconnect",
+        "parameters": [
+          {
+            "name": "platform",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Đã ngắt kết nối"
+          },
+          "401": {
+            "description": "Token thiếu, sai hoặc hết hạn"
+          },
+          "403": {
+            "description": "Không phải tài khoản creator"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Ngắt kết nối một nền tảng",
+        "tags": [
+          "Creator-SocialConnections"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "HealthController_liveness",
@@ -6467,6 +6854,189 @@
           "totalPages"
         ]
       },
+      "ECollaborationStatus": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "CollaborationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "creatorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECollaborationStatus"
+              }
+            ]
+          },
+          "agreedPrice": {
+            "type": "string",
+            "nullable": true,
+            "example": "1500000.00"
+          },
+          "proposedPrice": {
+            "type": "string",
+            "nullable": true,
+            "example": "2000000"
+          },
+          "proposedBy": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "brand",
+              "creator"
+            ],
+            "description": "Bên đã đề xuất; bên còn lại mới được chấp nhận"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "creatorId",
+          "campaignId",
+          "status",
+          "agreedPrice",
+          "proposedPrice",
+          "proposedBy",
+          "startedAt",
+          "submittedAt",
+          "completedAt",
+          "cancelledAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ESortOrder": {
+        "type": "string",
+        "enum": [
+          "ASC",
+          "DESC"
+        ]
+      },
+      "ResolveDisputeDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "number",
+            "enum": [
+              2,
+              4,
+              5
+            ],
+            "description": "4 = Creator wins (payment issued), 5 = Brand wins (release of deliverables), 2 = return to Creator for revisions"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Reason for resolution, audit trail"
+          }
+        },
+        "required": [
+          "status",
+          "note"
+        ]
+      },
+      "EWithdrawalStatus": {
+        "type": "string",
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "CompleteWithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "bankTransactionId": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Bank reference of the transfer, unique across withdrawals"
+          }
+        },
+        "required": [
+          "bankTransactionId"
+        ]
+      },
+      "RejectWithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "rejectReason": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Shown to the user in the rejection email"
+          }
+        },
+        "required": [
+          "rejectReason"
+        ]
+      },
+      "FailWithdrawalDto": {
+        "type": "object",
+        "properties": {
+          "adminNote": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "What the bank returned (wrong account number, ...)"
+          }
+        },
+        "required": [
+          "adminNote"
+        ]
+      },
       "EAdminRole": {
         "type": "string",
         "enum": [
@@ -6557,13 +7127,6 @@
           "updatedAt",
           "ipWhitelist",
           "adminRole"
-        ]
-      },
-      "ESortOrder": {
-        "type": "string",
-        "enum": [
-          "ASC",
-          "DESC"
         ]
       },
       "UpdateAdminUserDto": {
@@ -6983,7 +7546,12 @@
               "update",
               "delete",
               "approve",
-              "reject"
+              "reject",
+              "withdrawal_processing",
+              "withdrawal_release",
+              "withdrawal_complete",
+              "withdrawal_reject",
+              "withdrawal_fail"
             ]
           },
           "accountId": {
@@ -8217,6 +8785,264 @@
           "amount"
         ]
       },
+      "CreateCollaborationDto": {
+        "type": "object",
+        "properties": {
+          "creatorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agreedPrice": {
+            "type": "number",
+            "minimum": 1,
+            "example": 1500000
+          }
+        },
+        "required": [
+          "creatorId",
+          "campaignId",
+          "agreedPrice"
+        ]
+      },
+      "UpdateCollaborationStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECollaborationStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ProposePriceDto": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number",
+            "minimum": 1,
+            "example": 2000000
+          }
+        },
+        "required": [
+          "price"
+        ]
+      },
+      "CampaignSlotsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 3,
+            "description": "creator_count"
+          },
+          "taken": {
+            "type": "number",
+            "example": 2,
+            "description": "Collab không CANCELLED (lời mời đang chờ + hồ sơ đã duyệt)"
+          },
+          "remaining": {
+            "type": "number",
+            "example": 1,
+            "description": "0 thì FE chặn vào trang nộp hồ sơ; đã tính cả ký quỹ trống"
+          }
+        },
+        "required": [
+          "total",
+          "taken",
+          "remaining"
+        ]
+      },
+      "OpenCampaignItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "CMP-9KN0CYKR"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "objective": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "awareness",
+              "engagement",
+              "traffic",
+              "sales"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "creatorCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "creatorPlatforms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook"
+              ]
+            }
+          },
+          "recruitingStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "applicationDeadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "cash",
+              "hybrid"
+            ]
+          },
+          "cashUnitPrice": {
+            "type": "string",
+            "nullable": true,
+            "example": "1000000"
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slots": {
+            "$ref": "#/components/schemas/CampaignSlotsDto"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "objective",
+          "categoryId",
+          "creatorCount",
+          "creatorPlatforms",
+          "recruitingStartAt",
+          "applicationDeadline",
+          "compensationType",
+          "cashUnitPrice",
+          "brandName",
+          "slots"
+        ]
+      },
+      "ApplyCampaignDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Lời giới thiệu gửi brand"
+          }
+        }
+      },
+      "ECampaignApplicationStatus": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "ECampaignApplicationRejectReason": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3
+        ]
+      },
+      "CampaignApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "creatorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignApplicationStatus"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "rejectReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignApplicationRejectReason"
+              }
+            ]
+          },
+          "collaborationId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Collab ACTIVE tạo ra khi brand duyệt"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "campaignId",
+          "creatorId",
+          "status",
+          "message",
+          "rejectReason",
+          "collaborationId",
+          "decidedAt",
+          "createdAt"
+        ]
+      },
       "ECreatorContent": {
         "type": "string",
         "enum": [
@@ -8519,390 +9345,6 @@
         "required": [
           "code",
           "state"
-        ]
-      },
-      "ECollaborationStatus": {
-        "type": "number",
-        "enum": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
-        ]
-      },
-      "CollaborationDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "brandId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "creatorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "campaignId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ECollaborationStatus"
-              }
-            ]
-          },
-          "agreedPrice": {
-            "type": "string",
-            "nullable": true,
-            "example": "1500000.00"
-          },
-          "proposedPrice": {
-            "type": "string",
-            "nullable": true,
-            "example": "2000000"
-          },
-          "proposedBy": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "brand",
-              "creator"
-            ],
-            "description": "Bên đã đề xuất; bên còn lại mới được chấp nhận"
-          },
-          "startedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "submittedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "completedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "cancelledAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "brandId",
-          "creatorId",
-          "campaignId",
-          "status",
-          "agreedPrice",
-          "proposedPrice",
-          "proposedBy",
-          "startedAt",
-          "submittedAt",
-          "completedAt",
-          "cancelledAt",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "ResolveDisputeDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "number",
-            "enum": [
-              2,
-              4,
-              5
-            ],
-            "description": "4 = creator thắng (trả tiền), 5 = brand thắng (nhả suất), 2 = trả bài cho creator làm lại"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 1000,
-            "description": "Lý do phán quyết, ghi audit"
-          }
-        },
-        "required": [
-          "status",
-          "note"
-        ]
-      },
-      "CreateCollaborationDto": {
-        "type": "object",
-        "properties": {
-          "creatorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "campaignId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "agreedPrice": {
-            "type": "number",
-            "minimum": 1,
-            "example": 1500000
-          }
-        },
-        "required": [
-          "creatorId",
-          "campaignId",
-          "agreedPrice"
-        ]
-      },
-      "UpdateCollaborationStatusDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ECollaborationStatus"
-              }
-            ]
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "ProposePriceDto": {
-        "type": "object",
-        "properties": {
-          "price": {
-            "type": "number",
-            "minimum": 1,
-            "example": 2000000
-          }
-        },
-        "required": [
-          "price"
-        ]
-      },
-      "CampaignSlotsDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number",
-            "example": 3,
-            "description": "creator_count"
-          },
-          "taken": {
-            "type": "number",
-            "example": 2,
-            "description": "Collab không CANCELLED (lời mời đang chờ + hồ sơ đã duyệt)"
-          },
-          "remaining": {
-            "type": "number",
-            "example": 1,
-            "description": "0 thì FE chặn vào trang nộp hồ sơ; đã tính cả ký quỹ trống"
-          }
-        },
-        "required": [
-          "total",
-          "taken",
-          "remaining"
-        ]
-      },
-      "OpenCampaignItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string",
-            "example": "CMP-9KN0CYKR"
-          },
-          "title": {
-            "type": "string",
-            "nullable": true
-          },
-          "objective": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "awareness",
-              "engagement",
-              "traffic",
-              "sales"
-            ]
-          },
-          "categoryId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "creatorCount": {
-            "type": "number",
-            "nullable": true
-          },
-          "creatorPlatforms": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "tiktok",
-                "instagram",
-                "youtube",
-                "facebook"
-              ]
-            }
-          },
-          "recruitingStartAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "applicationDeadline": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "compensationType": {
-            "type": "string",
-            "nullable": true,
-            "enum": [
-              "cash",
-              "hybrid"
-            ]
-          },
-          "cashUnitPrice": {
-            "type": "string",
-            "nullable": true,
-            "example": "1000000"
-          },
-          "brandName": {
-            "type": "string",
-            "nullable": true
-          },
-          "slots": {
-            "$ref": "#/components/schemas/CampaignSlotsDto"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "title",
-          "objective",
-          "categoryId",
-          "creatorCount",
-          "creatorPlatforms",
-          "recruitingStartAt",
-          "applicationDeadline",
-          "compensationType",
-          "cashUnitPrice",
-          "brandName",
-          "slots"
-        ]
-      },
-      "ApplyCampaignDto": {
-        "type": "object",
-        "properties": {
-          "message": {
-            "type": "string",
-            "maxLength": 2000,
-            "description": "Lời giới thiệu gửi brand"
-          }
-        }
-      },
-      "ECampaignApplicationStatus": {
-        "type": "number",
-        "enum": [
-          1,
-          2,
-          3,
-          4
-        ]
-      },
-      "ECampaignApplicationRejectReason": {
-        "type": "number",
-        "enum": [
-          1,
-          2,
-          3
-        ]
-      },
-      "CampaignApplicationDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "campaignId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "creatorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ECampaignApplicationStatus"
-              }
-            ]
-          },
-          "message": {
-            "type": "string",
-            "nullable": true
-          },
-          "rejectReason": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ECampaignApplicationRejectReason"
-              }
-            ]
-          },
-          "collaborationId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "Collab ACTIVE tạo ra khi brand duyệt"
-          },
-          "decidedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "campaignId",
-          "creatorId",
-          "status",
-          "message",
-          "rejectReason",
-          "collaborationId",
-          "decidedAt",
-          "createdAt"
         ]
       }
     }

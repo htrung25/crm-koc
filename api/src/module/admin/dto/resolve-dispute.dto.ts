@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { ECollaborationStatus } from '../../../common/enum/collaboration-status.enum';
-import { DISPUTE_RESOLUTIONS } from '../constants/collaboration.constants';
+import { DISPUTE_RESOLUTIONS } from '../../collaboration/constants/collaboration.constants';
 
 export class ResolveDisputeDto {
   @IsIn(DISPUTE_RESOLUTIONS, {
@@ -10,13 +10,16 @@ export class ResolveDisputeDto {
   @ApiProperty({
     enum: DISPUTE_RESOLUTIONS,
     description:
-      '4 = creator thắng (trả tiền), 5 = brand thắng (nhả suất), 2 = trả bài cho creator làm lại',
+      '4 = Creator wins (payment issued), 5 = Brand wins (release of deliverables), 2 = return to Creator for revisions',
   })
   status: ECollaborationStatus;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(1000)
-  @ApiProperty({ maxLength: 1000, description: 'Lý do phán quyết, ghi audit' })
+  @ApiProperty({
+    maxLength: 1000,
+    description: 'Reason for resolution, audit trail',
+  })
   note: string;
 }

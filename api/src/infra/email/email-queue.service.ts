@@ -5,10 +5,16 @@ import { emailJobOptions } from '../queue/job-options';
 import {
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
+  JOB_SEND_WITHDRAWAL_OVERDUE,
+  JOB_SEND_WITHDRAWAL_REJECTED,
   QUEUE_EMAIL,
 } from '../queue/queue-names';
 import type { EKycStatus } from '../../common/enum/kyc.enum';
-import type { SendKycStatusJob, SendOtpJob } from './types/email-job.types';
+import type {
+  SendKycStatusJob,
+  SendOtpJob,
+  WithdrawalEmailJob,
+} from './types/email-job.types';
 
 @Injectable()
 export class EmailQueueService {
@@ -28,5 +34,14 @@ export class EmailQueueService {
       payload,
       emailJobOptions(JOB_SEND_KYC_STATUS),
     );
+  }
+
+  async enqueueWithdrawalEmail(
+    job:
+      typeof JOB_SEND_WITHDRAWAL_REJECTED | typeof JOB_SEND_WITHDRAWAL_OVERDUE,
+    withdrawalId: string,
+  ): Promise<void> {
+    const payload: WithdrawalEmailJob = { withdrawalId };
+    await this.queue.add(job, payload, emailJobOptions(job));
   }
 }

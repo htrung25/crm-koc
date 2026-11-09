@@ -26,21 +26,24 @@ import { ERole } from '../../common/enum/roles.enum';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { RolesGuard } from '../../security/roles.guard';
 import { Roles } from '../../security/roles.decorator';
-import { IpWhitelistGuard } from '../admin/ip-whitelist.guard';
+import { IpWhitelistGuard } from './ip-whitelist.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
-import { CollaborationService } from './collaboration.service';
-import { CollaborationDto } from './dto/collaboration.dto';
-import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
+import { CollaborationService } from '../collaboration/collaboration.service';
+import { CollaborationDto } from '../collaboration/dto/collaboration.dto';
+import { CollaborationFilterDto } from '../collaboration/dto/collaboration-filter.dto';
+import { AdminCollaborationService } from './admin-collaboration.service';
 import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
 
-// Admin chỉ xem; thao tác duy nhất là phân xử hợp tác đang DISPUTED.
 @ApiTags('Admin-Collaboration')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard, RolesGuard, IpWhitelistGuard)
 @Roles(ERole.ADMIN)
 @Controller('admin/collaborations')
 export class AdminCollaborationController {
-  constructor(private readonly collaborationService: CollaborationService) {}
+  constructor(
+    private readonly collaborationService: CollaborationService,
+    private readonly adminCollaborationService: AdminCollaborationService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List all collaborations, paginated' })
@@ -100,6 +103,10 @@ export class AdminCollaborationController {
     @Body() dto: ResolveDisputeDto,
   ) {
     // adminId lấy từ token, không nhận từ body.
-    return this.collaborationService.resolveDispute(request.user.id, id, dto);
+    return this.adminCollaborationService.resolveDispute(
+      request.user.id,
+      id,
+      dto,
+    );
   }
 }

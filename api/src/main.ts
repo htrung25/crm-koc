@@ -6,6 +6,7 @@ import { setupSwagger } from './infra/swagger/swagger';
 import { JsonLogger } from './common/logger/json.logger';
 import { DEVICE_ID_HEADER } from './common/util/device-binding.util';
 import { requestContextMiddleware } from './common/util/request-context.util';
+import { WITHDRAWAL_IDEMPOTENCY_HEADER } from './module/payment/constants/payment.constants';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
@@ -41,7 +42,12 @@ async function bootstrap() {
       corsOrigin === '*' ? true : corsOrigin.split(',').map((o) => o.trim()),
     credentials: corsCredentials,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', DEVICE_ID_HEADER],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      DEVICE_ID_HEADER,
+      WITHDRAWAL_IDEMPOTENCY_HEADER,
+    ],
   });
 
   app.use(requestContextMiddleware);

@@ -180,4 +180,73 @@ export class EmailService {
     });
     return true;
   }
+
+  async sendWithdrawalRejected(opts: {
+    to: string;
+    displayName: string;
+    transactionCode: string;
+    amount: string;
+    rejectReason: string;
+  }): Promise<boolean> {
+    if (!(await this.isSystemEmailActive())) {
+      this.logger.warn(
+        `Email Service Toggled Off. Dropping withdrawal rejection to ${opts.to}.`,
+      );
+      return false;
+    }
+
+    const content = `
+      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+        Your withdrawal <strong>${escapeHtml(opts.transactionCode)}</strong> of <strong>${escapeHtml(opts.amount)} VND</strong> was rejected. The full amount has been returned to your wallet.
+      </p>
+      <div style="background:#f3f4f6;padding:16px;border-radius:6px;margin-bottom:16px;">
+        <p style="margin:0;font-size:15px;color:#374151;"><strong>Reason:</strong> ${escapeHtml(opts.rejectReason)}</p>
+      </div>
+    `;
+
+    await sgMail.send({
+      from: this.from,
+      to: opts.to,
+      subject: `[CRM-KOC] Withdrawal ${opts.transactionCode} rejected`,
+      text: `Hello ${opts.displayName},\n\nYour withdrawal ${opts.transactionCode} of ${opts.amount} VND was rejected and refunded to your wallet.\nReason: ${opts.rejectReason}\n\nBest regards,\nCRM-KOC System`,
+      html: this.getBaseHtml(content),
+    });
+    return true;
+  }
+
+  async sendWithdrawalOverdue(opts: {
+    to: string[];
+    transactionCode: string;
+    amount: string;
+    claimedByEmail: string | null;
+    processingStartedAt: Date;
+  }): Promise<boolean> {
+    if (!(await this.isSystemEmailActive())) {
+      this.logger.warn(
+        `Email Service Toggled Off. Dropping overdue reminder for ${opts.transactionCode}.`,
+      );
+      return false;
+    }
+
+    const claimedBy = opts.claimedByEmail ?? 'unknown admin';
+    const startedAt = opts.processingStartedAt.toISOString();
+    const content = `
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+        Withdrawal <strong>${escapeHtml(opts.transactionCode)}</strong> of <strong>${escapeHtml(opts.amount)} VND</strong> was claimed by <strong>${escapeHtml(claimedBy)}</strong> at ${startedAt} and is past its processing deadline.
+      </p>
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+        Complete, reject or fail it. A super admin can release it so another admin can claim it. This reminder repeats every hour until it is closed.
+      </p>
+    `;
+
+    await sgMail.send({
+      from: this.from,
+      to: opts.to,
+      subject: `[CRM-KOC] Overdue withdrawal ${opts.transactionCode}`,
+      text: `Withdrawal ${opts.transactionCode} of ${opts.amount} VND claimed by ${claimedBy} at ${startedAt} is past its processing deadline. This reminder repeats every hour until it is closed.`,
+      html: this.getBaseHtml(content),
+    });
+    return true;
+  }
 }

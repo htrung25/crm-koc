@@ -49,12 +49,6 @@ import {
 import type { CampaignIssue } from '../brand/types/campaign.types';
 import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
 import { CreateCollaborationDto } from './dto/create-collaboration.dto';
-import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
-import { AuditLogService } from '../admin/audit-log.service';
-import {
-  EAuditLogCategory,
-  ELoginAction,
-} from '../../common/enum/audit-log.enum';
 import { assertSortField } from './util/collaboration.util';
 import { Collaboration } from './entities/collaboration.entity';
 import { CampaignApplication } from './entities/campaign-application.entity';
@@ -83,7 +77,6 @@ export class CollaborationService {
     private readonly escrowService: EscrowService,
     @InjectRepository(CampaignApplication)
     private readonly applicationRepository: Repository<CampaignApplication>,
-    private readonly auditLogService: AuditLogService,
   ) {}
 
   @Transactional()
@@ -497,28 +490,6 @@ export class CollaborationService {
     const collab = await this.collaborationRepository.findOneBy({ id });
     if (!collab) throw new NotFoundException('collaboration not found');
     return collab;
-  }
-
-  @Transactional()
-  async resolveDispute(
-    adminId: string,
-    id: string,
-    dto: ResolveDisputeDto,
-  ): Promise<Collaboration> {
-    const resolved = await this.updateStatus(
-      { id: adminId, role: ERole.ADMIN },
-      id,
-      dto.status,
-    );
-    await this.auditLogService.writeRequired({
-      category: EAuditLogCategory.AUDIT,
-      action: ELoginAction.UPDATE,
-      accountId: adminId,
-      resourceType: 'collaboration',
-      resourceId: id,
-      metadata: { resolution: STATUS_LABEL[dto.status], note: dto.note },
-    });
-    return resolved;
   }
 
   // Thương lượng chỉ khi còn PENDING.

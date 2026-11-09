@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
@@ -61,10 +62,17 @@ export class WithdrawalController {
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
-  @ApiForbiddenResponse({ description: 'Not a creator or brand account' })
+  @ApiForbiddenResponse({
+    description: 'Not a creator or brand account, or KYC not verified (8001)',
+  })
   @ApiNotFoundResponse({ description: 'Bank account does not exist' })
+  @ApiConflictResponse({
+    description:
+      'A withdrawal is already pending or processing (8004). Users cannot cancel; support rejects it',
+  })
   @ApiUnprocessableEntityResponse({
-    description: 'Available balance is not enough',
+    description:
+      'Available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
   })
   async create(
     @Request() request: { user: AuthenticatedAccount },
