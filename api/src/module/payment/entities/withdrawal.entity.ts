@@ -3,13 +3,10 @@ import {
   CreateDateColumn,
   Entity,
   Index,
-  JoinColumn,
-  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { EWithdrawalStatus } from '../../../common/enum/payment.enum';
-import { AdminUser } from '../../admin/entities/admin-user.entity';
 
 @Entity('withdrawals')
 export class Withdrawal {
@@ -80,13 +77,9 @@ export class Withdrawal {
   @Column({ type: 'varchar', length: 128, nullable: true })
   bankTransactionId: string | null;
 
-  /** Admin thực hiện duyệt / từ chối */
+  /** Admin đang nhận / đã xử lý lệnh. FK trỏ accounts(id), không qua admin_users. */
   @Column({ type: 'uuid', nullable: true })
   reviewedBy: string | null;
-
-  @ManyToOne(() => AdminUser, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'reviewed_by' })
-  reviewer?: AdminUser | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;

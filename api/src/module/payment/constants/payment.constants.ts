@@ -55,6 +55,8 @@ export const WITHDRAWAL_USER_FIELDS = [
 export const WITHDRAWAL_CODE_PREFIX = 'WD-';
 export const WITHDRAWAL_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const WITHDRAWAL_CODE_LENGTH = 10;
+// Mã rút tiền tối đa 5 lần
+export const WITHDRAWAL_CODE_ATTEMPTS = 5;
 
 // Chuyển khoản ngân hàng chỉ nhận số nguyên VND.
 export const DEPOSIT_AMOUNT_PATTERN = /^\d{1,13}$/;

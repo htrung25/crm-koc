@@ -33,6 +33,7 @@ import { SystemConfigurationService } from '../system-configuration/system-confi
 import { KycService } from '../kyc/kyc.service';
 import {
   WITHDRAWAL_CODE_ALPHABET,
+  WITHDRAWAL_CODE_ATTEMPTS,
   WITHDRAWAL_CODE_LENGTH,
   WITHDRAWAL_CODE_PREFIX,
   WITHDRAWAL_FEE_PERCENT_KEY,
@@ -81,21 +82,31 @@ export class WithdrawalService {
       }
     }
 
-    try {
-      return await this.insertWithdrawal(accountId, dto, idempotencyKey);
-    } catch (error) {
-      // Request song song cùng key: bên kia thắng, transaction bên này đã
-      // rollback nên ví không bị trừ hai lần; trả về lệnh của bên thắng.
-      if (
-        idempotencyKey &&
-        uniqueViolationOf(error) === 'UQ_withdrawals_account_idempotency'
-      ) {
-        return this.withdrawalRepository.findOneByOrFail({
-          accountId,
-          idempotencyKey,
-        });
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.insertWithdrawal(accountId, dto, idempotencyKey);
+      } catch (error) {
+        const constraint = uniqueViolationOf(error);
+        // Request song song cùng key: bên kia thắng, transaction bên này đã
+        // rollback nên ví không bị trừ hai lần; trả về lệnh của bên thắng.
+        if (
+          idempotencyKey &&
+          constraint === 'UQ_withdrawals_account_idempotency'
+        ) {
+          return this.withdrawalRepository.findOneByOrFail({
+            accountId,
+            idempotencyKey,
+          });
+        }
+        // Đụng mã giao dịch: cả transaction đã rollback (ví chưa bị trừ), sinh mã mới làm lại.
+        if (
+          constraint === 'UQ_withdrawals_transaction_code' &&
+          attempt < WITHDRAWAL_CODE_ATTEMPTS
+        ) {
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
   }
 
@@ -184,8 +195,6 @@ export class WithdrawalService {
     return percent;
   }
 
-  // ponytail: 32^10 ≈ 1e15 mã; đụng nhau thì transaction rollback và trả 500,
-  // thêm vòng thử lại (cần savepoint) khi lượng lệnh rút đủ lớn.
   private generateCode(): string {
     const bytes = randomBytes(WITHDRAWAL_CODE_LENGTH);
     let code = '';
