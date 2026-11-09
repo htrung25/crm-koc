@@ -67,6 +67,12 @@ export enum EBusinessCode {
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
   /** Chưa KYC VERIFIED (hoặc đã hết hạn) cho role đang dùng. */
   WITHDRAWAL_KYC_REQUIRED = 8001,
+  /** amount nhỏ hơn withdrawal.min_amount. */
+  WITHDRAWAL_AMOUNT_TOO_SMALL = 8002,
+  /** amount lớn hơn withdrawal.max_amount. */
+  WITHDRAWAL_AMOUNT_TOO_LARGE = 8003,
+  /** Account đã có lệnh PENDING/PROCESSING: mỗi account tối đa 1 lệnh mở. */
+  WITHDRAWAL_ALREADY_OPEN = 8004,
   /** Kênh nạp tiền chưa được cấu hình trên server. */
   DEPOSIT_METHOD_UNAVAILABLE = 8100,
   /** Ký quỹ campaign không đủ chi (nhiều hợp tác hơn số suất đã trả). */

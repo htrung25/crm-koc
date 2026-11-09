@@ -29,6 +29,7 @@ import {
   QUEUE_CAMPAIGN,
   QUEUE_EMAIL,
   QUEUE_KYC,
+  QUEUE_PAYMENT,
   QUEUE_STORAGE,
 } from '../infra/queue/queue-names';
 import { Escrow } from '../module/payment/entities/escrow.entity';
@@ -45,6 +46,8 @@ import { CampaignTransitionService } from '../module/brand/campaign-transition.s
 import { EscrowExpiryProcessor } from '../module/payment/processors/escrow-expiry.processor';
 import { OtpService } from '../security/otp.service';
 import { KafkaModule } from '../infra/kafka/kafka.module';
+import { Withdrawal } from '../module/payment/entities/withdrawal.entity';
+import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdrawal-overdue.processor';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -66,6 +69,7 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
       CampaignStatusHistory,
       CampaignReviewSubmission,
       CampaignApplication,
+      Withdrawal,
     ]),
   ],
   controllers: [WorkerHealthController],
@@ -85,6 +89,7 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
     EscrowService,
     CampaignTransitionService,
     EscrowExpiryProcessor,
+    WithdrawalOverdueProcessor,
     {
       provide: BULL_HEALTH_QUEUES,
       inject: [
@@ -92,6 +97,7 @@ import { KafkaModule } from '../infra/kafka/kafka.module';
         getQueueToken(QUEUE_STORAGE),
         getQueueToken(QUEUE_KYC),
         getQueueToken(QUEUE_CAMPAIGN),
+        getQueueToken(QUEUE_PAYMENT),
       ],
       useFactory: (...queues: Queue[]) => queues,
     },

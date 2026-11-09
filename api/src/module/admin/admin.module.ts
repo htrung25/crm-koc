@@ -29,6 +29,12 @@ import { AuditLog } from './entities/audit-log.entity';
 import { CollaborationModule } from '../collaboration/collaboration.module';
 import { AdminCollaborationController } from './admin-collaboration.controller';
 import { AdminCollaborationService } from './admin-collaboration.service';
+import { AdminWithdrawalController } from './admin-withdrawal.controller';
+import { AdminWithdrawalService } from './admin-withdrawal.service';
+import { Withdrawal } from '../payment/entities/withdrawal.entity';
+import { Wallet } from '../payment/entities/wallet.entity';
+import { WalletTransaction } from '../payment/entities/wallet-transaction.entity';
+import { QueueModule } from '../../infra/queue/queue.module';
 
 @Module({
   imports: [
@@ -39,6 +45,9 @@ import { AdminCollaborationService } from './admin-collaboration.service';
       Campaign,
       CampaignCategory,
       CampaignReviewSubmission,
+      Withdrawal,
+      Wallet,
+      WalletTransaction,
     ]),
     SecurityModule,
     IpWhitelistModule,
@@ -47,9 +56,11 @@ import { AdminCollaborationService } from './admin-collaboration.service';
     KycModule,
     PaymentModule,
     CollaborationModule,
+    QueueModule,
   ],
   controllers: [
     AdminCollaborationController,
+    AdminWithdrawalController,
     AdminController,
     AdminProfileController,
     BrandListController,
@@ -67,6 +78,7 @@ import { AdminCollaborationService } from './admin-collaboration.service';
     AuditLogService,
     CampaignReviewService,
     AdminCollaborationService,
+    AdminWithdrawalService,
   ],
   exports: [AdminService, AdminProfileService, AuditLogService],
 })

@@ -5,6 +5,11 @@ export interface SendOtpJob {
   accountId: string;
 }
 
+/** Chỉ mang id: processor đọc lại lệnh và bỏ qua nếu trạng thái đã đổi. */
+export interface WithdrawalEmailJob {
+  withdrawalId: string;
+}
+
 // Không giữ PII; `status` là danh tính lần đổi sinh ra job, không phải trạng thái hiện tại. */
 export interface SendKycStatusJob {
   submissionId: string;
