@@ -118,7 +118,7 @@ export class EscrowService {
   async payout(collab: Collaboration): Promise<void> {
     const price = this.priceOf(collab);
     const escrow = await this.requireEscrow(collab);
-    // false = đã trả ở lần COMPLETED trước (qua DISPUTED rồi quay lại).
+    // false = hợp tác này đã được trả rồi, không cộng lần hai.
     const credited = await this.walletService.creditEarning(
       collab.creatorId,
       collab.id,

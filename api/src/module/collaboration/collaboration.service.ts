@@ -49,6 +49,12 @@ import {
 import type { CampaignIssue } from '../brand/types/campaign.types';
 import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
 import { CreateCollaborationDto } from './dto/create-collaboration.dto';
+import { ResolveDisputeDto } from './dto/resolve-dispute.dto';
+import { AuditLogService } from '../admin/audit-log.service';
+import {
+  EAuditLogCategory,
+  ELoginAction,
+} from '../../common/enum/audit-log.enum';
 import { assertSortField } from './util/collaboration.util';
 import { Collaboration } from './entities/collaboration.entity';
 import { CampaignApplication } from './entities/campaign-application.entity';
@@ -77,6 +83,7 @@ export class CollaborationService {
     private readonly escrowService: EscrowService,
     @InjectRepository(CampaignApplication)
     private readonly applicationRepository: Repository<CampaignApplication>,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   @Transactional()
@@ -355,7 +362,7 @@ export class CollaborationService {
     if (
       !actor ||
       !isUUID(actor.id) ||
-      ![ERole.BRAND, ERole.CREATOR].includes(actor.role)
+      ![ERole.BRAND, ERole.CREATOR, ERole.ADMIN].includes(actor.role)
     ) {
       throw new BadRequestException('invalid collaboration actor');
     }
@@ -375,12 +382,18 @@ export class CollaborationService {
         ? ESortOrder.DESC
         : assertEnum(ESortOrder, query.sortOrder, 'sortOrder');
 
-    const scopeColumn = actor.role === ERole.CREATOR ? 'creatorId' : 'brandId';
-
     const qb = this.collaborationRepository
       .createQueryBuilder('collaboration')
-      .select(COLLABORATION_LIST_FIELDS.map((f) => `collaboration.${f}`))
-      .where(`collaboration.${scopeColumn} = :actorId`, { actorId: actor.id });
+      .select(COLLABORATION_LIST_FIELDS.map((f) => `collaboration.${f}`));
+
+    // Admin xem toàn bộ; brand/creator chỉ thấy hợp tác của mình.
+    if (actor.role !== ERole.ADMIN) {
+      const scopeColumn =
+        actor.role === ERole.CREATOR ? 'creatorId' : 'brandId';
+      qb.where(`collaboration.${scopeColumn} = :actorId`, {
+        actorId: actor.id,
+      });
+    }
 
     applyEqualityFilters(qb, 'collaboration', {
       status: query.status,
@@ -422,6 +435,15 @@ export class CollaborationService {
     }
 
     this.assertTransition(collab.status, next, actor.role);
+
+    if (
+      collab.completedAt !== null &&
+      next !== ECollaborationStatus.COMPLETED
+    ) {
+      throw new UnprocessableEntityException(
+        'collaboration was already paid out, it can only be completed',
+      );
+    }
 
     if (next === ECollaborationStatus.ACTIVE && collab.proposedPrice !== null) {
       throw new UnprocessableEntityException({
@@ -469,6 +491,34 @@ export class CollaborationService {
     }
 
     return this.collaborationRepository.findOneByOrFail({ id });
+  }
+
+  async findById(id: string): Promise<Collaboration> {
+    const collab = await this.collaborationRepository.findOneBy({ id });
+    if (!collab) throw new NotFoundException('collaboration not found');
+    return collab;
+  }
+
+  @Transactional()
+  async resolveDispute(
+    adminId: string,
+    id: string,
+    dto: ResolveDisputeDto,
+  ): Promise<Collaboration> {
+    const resolved = await this.updateStatus(
+      { id: adminId, role: ERole.ADMIN },
+      id,
+      dto.status,
+    );
+    await this.auditLogService.writeRequired({
+      category: EAuditLogCategory.AUDIT,
+      action: ELoginAction.UPDATE,
+      accountId: adminId,
+      resourceType: 'collaboration',
+      resourceId: id,
+      metadata: { resolution: STATUS_LABEL[dto.status], note: dto.note },
+    });
+    return resolved;
   }
 
   // Thương lượng chỉ khi còn PENDING.
