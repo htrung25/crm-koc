@@ -57,14 +57,20 @@ export const TRANSITION_ACTORS: Record<
     [ECollaborationStatus.CANCELLED]: [ERole.CREATOR],
     [ECollaborationStatus.DISPUTED]: BOTH_PARTIES,
   },
-  [ECollaborationStatus.COMPLETED]: {
-    [ECollaborationStatus.DISPUTED]: BOTH_PARTIES,
-  },
+  // Brand đã duyệt bài là xong, không mở tranh chấp được nữa.
+  [ECollaborationStatus.COMPLETED]: {},
   [ECollaborationStatus.CANCELLED]: {},
+  // Admin chỉ can thiệp ở đây: creator thắng, brand thắng, hoặc trả bài làm lại.
   [ECollaborationStatus.DISPUTED]: {
     [ECollaborationStatus.COMPLETED]: [ERole.ADMIN],
+    [ECollaborationStatus.CANCELLED]: [ERole.ADMIN],
+    [ECollaborationStatus.ACTIVE]: [ERole.ADMIN],
   },
 };
+
+export const DISPUTE_RESOLUTIONS = Object.keys(
+  TRANSITION_ACTORS[ECollaborationStatus.DISPUTED],
+).map(Number) as ECollaborationStatus[];
 
 /** Mốc thời gian gắn với từng trạng thái.
  * PENDING không có mốc riêng (đã có created_at), DISPUTED chưa có cột. */

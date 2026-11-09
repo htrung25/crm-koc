@@ -17,6 +17,9 @@ import { CampaignApplication } from './entities/campaign-application.entity';
 import { CampaignApplicationService } from './campaign-application.service';
 import { CreatorCampaignController } from './creator-campaign.controller';
 import { BrandCampaignApplicationController } from './brand-campaign-application.controller';
+import { AdminCollaborationController } from './admin-collaboration.controller';
+import { AdminModule } from '../admin/admin.module';
+import { IpWhitelistModule } from '../admin/ip-whitelist.module';
 
 @Module({
   imports: [
@@ -33,8 +36,13 @@ import { BrandCampaignApplicationController } from './brand-campaign-application
     CreatorModule,
     SystemConfigurationModule,
     PaymentModule,
+    // AuditLogService cho phán quyết tranh chấp.
+    AdminModule,
+    // Guard được dựng trong context của module khai controller.
+    IpWhitelistModule,
   ],
   controllers: [
+    AdminCollaborationController,
     BrandCollaborationController,
     CreatorCollaborationController,
     CreatorCampaignController,
