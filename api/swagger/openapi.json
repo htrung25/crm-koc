@@ -468,6 +468,15 @@
             }
           },
           {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "creatorId",
             "required": false,
             "in": "query",
@@ -4761,6 +4770,15 @@
             }
           },
           {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "creatorId",
             "required": false,
             "in": "query",
@@ -5170,6 +5188,15 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/ECollaborationStatus"
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {

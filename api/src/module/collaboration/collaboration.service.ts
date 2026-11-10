@@ -390,6 +390,7 @@ export class CollaborationService {
 
     applyEqualityFilters(qb, 'collaboration', {
       status: query.status,
+      brandId: query.brandId,
       creatorId: query.creatorId,
       campaignId: query.campaignId,
     });

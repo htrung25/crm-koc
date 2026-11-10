@@ -33,6 +33,11 @@ export class CollaborationFilterDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   @ApiPropertyOptional({ format: 'uuid' })
+  brandId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  @ApiPropertyOptional({ format: 'uuid' })
   creatorId?: string;
 
   @IsOptional()
