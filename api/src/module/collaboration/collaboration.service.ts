@@ -420,6 +420,7 @@ export class CollaborationService {
     actor: CollaborationActor,
     id: string,
     next: ECollaborationStatus,
+    note?: string,
   ): Promise<Collaboration> {
     const collab = await this.collaborationRepository.findOneBy({ id });
     // Không phải bên nào của hợp tác này thì trả 404 chứ không 403: 403 xác
@@ -429,6 +430,10 @@ export class CollaborationService {
     }
 
     this.assertTransition(collab.status, next, actor.role);
+
+    if (next === ECollaborationStatus.DISPUTED && !note?.trim()) {
+      throw new BadRequestException('reason is required to open a dispute');
+    }
 
     if (
       collab.completedAt !== null &&
@@ -466,6 +471,17 @@ export class CollaborationService {
     const field = STATUS_TIMESTAMP[next];
     if (field && collab[field] === null) {
       patch[field] = new Date();
+    }
+    if (next === ECollaborationStatus.DISPUTED) {
+      Object.assign(patch, {
+        disputeReason: note,
+        disputedBy: actor.id,
+        disputedAt: new Date(),
+        resolutionNote: null,
+        resolvedAt: null,
+      });
+    } else if (collab.status === ECollaborationStatus.DISPUTED) {
+      Object.assign(patch, { resolutionNote: note, resolvedAt: new Date() });
     }
 
     const result = await this.collaborationRepository.update(

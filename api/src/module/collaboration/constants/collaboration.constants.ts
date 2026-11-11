@@ -73,7 +73,8 @@ export const DISPUTE_RESOLUTIONS = Object.keys(
 ).map(Number) as ECollaborationStatus[];
 
 /** Mốc thời gian gắn với từng trạng thái.
- * PENDING không có mốc riêng (đã có created_at), DISPUTED chưa có cột. */
+ * PENDING không có mốc riêng (đã có created_at); DISPUTED ghi đè mỗi lần mở
+ * nên tự xử lý trong updateStatus. */
 export const STATUS_TIMESTAMP: Partial<
   Record<ECollaborationStatus, CollaborationTimestamp>
 > = {
@@ -96,6 +97,11 @@ export const COLLABORATION_LIST_FIELDS = [
   'submittedAt',
   'completedAt',
   'cancelledAt',
+  'disputeReason',
+  'disputedBy',
+  'disputedAt',
+  'resolutionNote',
+  'resolvedAt',
   'createdAt',
   'updatedAt',
 ] as const;

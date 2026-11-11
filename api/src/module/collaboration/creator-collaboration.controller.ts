@@ -70,7 +70,9 @@ export class CreatorCollaborationController {
       'từ chối, huỷ, hoặc mở tranh chấp. Duyệt bài là quyền của brand.',
   })
   @ApiOkResponse({ type: CollaborationDto })
-  @ApiBadRequestResponse({ description: 'Transition is not allowed' })
+  @ApiBadRequestResponse({
+    description: 'Transition is not allowed, or dispute opened without reason',
+  })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
@@ -89,6 +91,7 @@ export class CreatorCollaborationController {
       this.actor(request.user),
       id,
       dto.status,
+      dto.reason,
     );
   }
 

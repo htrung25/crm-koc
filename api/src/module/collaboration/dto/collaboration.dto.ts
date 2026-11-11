@@ -47,6 +47,31 @@ export class CollaborationDto {
   @ApiProperty({ nullable: true, type: Date, format: 'date-time' })
   cancelledAt: Date | null;
 
+  @ApiProperty({ nullable: true, type: String, maxLength: 1000 })
+  disputeReason: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'Account that opened the dispute',
+  })
+  disputedBy: string | null;
+
+  @ApiProperty({ nullable: true, type: Date, format: 'date-time' })
+  disputedAt: Date | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    maxLength: 1000,
+    description: 'Admin note on the last dispute resolution',
+  })
+  resolutionNote: string | null;
+
+  @ApiProperty({ nullable: true, type: Date, format: 'date-time' })
+  resolvedAt: Date | null;
+
   @ApiProperty({ format: 'date-time' })
   createdAt: Date;
 

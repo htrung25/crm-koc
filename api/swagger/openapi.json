@@ -4996,7 +4996,7 @@
             }
           },
           "400": {
-            "description": "Transition is not allowed"
+            "description": "Transition is not allowed, or dispute opened without reason"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -5364,7 +5364,7 @@
             }
           },
           "400": {
-            "description": "Transition is not allowed"
+            "description": "Transition is not allowed, or dispute opened without reason"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -6958,6 +6958,33 @@
             "type": "string",
             "nullable": true
           },
+          "disputeReason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
+          "disputedBy": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Account that opened the dispute"
+          },
+          "disputedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "resolutionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000,
+            "description": "Admin note on the last dispute resolution"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -6980,6 +7007,11 @@
           "submittedAt",
           "completedAt",
           "cancelledAt",
+          "disputeReason",
+          "disputedBy",
+          "disputedAt",
+          "resolutionNote",
+          "resolvedAt",
           "createdAt",
           "updatedAt"
         ]
@@ -7006,7 +7038,7 @@
           "note": {
             "type": "string",
             "maxLength": 1000,
-            "description": "Reason for resolution, audit trail"
+            "description": "Reason for resolution, shown to brand and creator as resolutionNote"
           }
         },
         "required": [
@@ -8844,6 +8876,11 @@
                 "$ref": "#/components/schemas/ECollaborationStatus"
               }
             ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required when opening a dispute (status 6)"
           }
         },
         "required": [

@@ -29,6 +29,7 @@ export class AdminCollaborationService {
       { id: adminId, role: ERole.ADMIN },
       id,
       dto.status,
+      dto.note,
     );
     await this.auditLogService.writeRequired({
       category: EAuditLogCategory.AUDIT,
