@@ -78,6 +78,21 @@ export class Collaboration {
   @Column({ type: 'timestamptz', nullable: true })
   cancelledAt: Date | null;
 
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  disputeReason: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  disputedBy: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  disputedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  resolutionNote: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  resolvedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

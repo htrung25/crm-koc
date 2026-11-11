@@ -19,7 +19,8 @@ export class ResolveDisputeDto {
   @MaxLength(1000)
   @ApiProperty({
     maxLength: 1000,
-    description: 'Reason for resolution, audit trail',
+    description:
+      'Reason for resolution, shown to brand and creator as resolutionNote',
   })
   note: string;
 }

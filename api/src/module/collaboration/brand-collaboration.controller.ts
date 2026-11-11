@@ -101,7 +101,9 @@ export class BrandCollaborationController {
       'active), huỷ, hoặc mở tranh chấp. Nhận việc và nộp bài là quyền creator.',
   })
   @ApiOkResponse({ type: CollaborationDto })
-  @ApiBadRequestResponse({ description: 'Transition is not allowed' })
+  @ApiBadRequestResponse({
+    description: 'Transition is not allowed, or dispute opened without reason',
+  })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
@@ -124,6 +126,7 @@ export class BrandCollaborationController {
       this.actor(request.user),
       id,
       dto.status,
+      dto.reason,
     );
   }
 
