@@ -4,7 +4,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Job } from 'bullmq';
 import { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
+import { Transactional } from 'typeorm-transactional';
+import {
+  EAdminNotificationResource,
+  EAdminNotificationType,
+} from '../../../common/enum/admin-notification.enum';
 import { EWithdrawalStatus } from '../../../common/enum/payment.enum';
+import { notifyAdmins } from '../../admin/util/admin-notification.util';
 import { EmailQueueService } from '../../../infra/email/email-queue.service';
 import { repeatableJobOptions } from '../../../infra/queue/job-options';
 import {
@@ -18,6 +24,7 @@ import {
   WITHDRAWAL_PROCESSING_TTL_KEY,
 } from '../constants/payment.constants';
 import { Withdrawal } from '../entities/withdrawal.entity';
+import type { OverdueWithdrawalRow } from '../types/payment.types';
 
 /**
  * Lệnh PROCESSING quá hạn thì nhắc mỗi giờ tới khi rời PROCESSING. Job chạy 10
@@ -59,7 +66,27 @@ export class WithdrawalOverdueProcessor
     const ttlMinutes = await this.ttlMinutes();
     if (ttlMinutes === null) return;
 
-    // Đánh dấu trước rồi mới đẩy mail: hai worker không cùng nhắc một lệnh.
+    for (const { id } of await this.markOverdue(ttlMinutes)) {
+      try {
+        await this.emailQueue.enqueueWithdrawalEmail(
+          JOB_SEND_WITHDRAWAL_OVERDUE,
+          id,
+        );
+      } catch (error) {
+        this.logger.error(
+          `enqueue overdue reminder failed for withdrawal ${id}`,
+          error as Error,
+        );
+      }
+    }
+  }
+
+  // Đánh dấu trước rồi mới đẩy mail: hai worker không cùng nhắc một lệnh.
+  // Thông báo admin ghi cùng transaction với processing_reminded_at.
+  @Transactional()
+  private async markOverdue(
+    ttlMinutes: number,
+  ): Promise<OverdueWithdrawalRow[]> {
     const result = await this.withdrawalRepository
       .createQueryBuilder()
       .update(Withdrawal)
@@ -80,22 +107,27 @@ export class WithdrawalOverdueProcessor
           batch: OVERDUE_WITHDRAWAL_BATCH,
         },
       )
-      .returning('id')
+      .returning(
+        'id, transaction_code, amount, reviewed_by, processing_started_at',
+      )
       .execute();
+    const rows = result.raw as OverdueWithdrawalRow[];
 
-    for (const { id } of result.raw as { id: string }[]) {
-      try {
-        await this.emailQueue.enqueueWithdrawalEmail(
-          JOB_SEND_WITHDRAWAL_OVERDUE,
-          id,
-        );
-      } catch (error) {
-        this.logger.error(
-          `enqueue overdue reminder failed for withdrawal ${id}`,
-          error as Error,
-        );
-      }
-    }
+    await notifyAdmins(
+      this.withdrawalRepository,
+      rows.map((row) => ({
+        type: EAdminNotificationType.WITHDRAWAL_OVERDUE,
+        resourceType: EAdminNotificationResource.WITHDRAWAL,
+        resourceId: row.id,
+        payload: {
+          transactionCode: row.transaction_code,
+          amount: row.amount,
+          claimedBy: row.reviewed_by,
+          processingStartedAt: row.processing_started_at,
+        },
+      })),
+    );
+    return rows;
   }
 
   // Đọc thẳng DB: worker không nạp SystemConfigurationService.

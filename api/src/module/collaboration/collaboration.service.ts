@@ -48,6 +48,11 @@ import {
 } from '../../common/enum/campaign.enum';
 import type { CampaignIssue } from '../brand/types/campaign.types';
 import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
+import {
+  EAdminNotificationResource,
+  EAdminNotificationType,
+} from '../../common/enum/admin-notification.enum';
+import { notifyAdmins } from '../admin/util/admin-notification.util';
 import { CreateCollaborationDto } from './dto/create-collaboration.dto';
 import { assertSortField } from './util/collaboration.util';
 import { Collaboration } from './entities/collaboration.entity';
@@ -494,7 +499,21 @@ export class CollaborationService {
       );
     }
 
-    if (next === ECollaborationStatus.COMPLETED) {
+    if (next === ECollaborationStatus.DISPUTED) {
+      await notifyAdmins(this.collaborationRepository, [
+        {
+          type: EAdminNotificationType.COLLABORATION_DISPUTED,
+          resourceType: EAdminNotificationResource.COLLABORATION,
+          resourceId: id,
+          payload: {
+            disputeReason: note,
+            disputedByRole: actor.role,
+            brandId: collab.brandId,
+            creatorId: collab.creatorId,
+          },
+        },
+      ]);
+    } else if (next === ECollaborationStatus.COMPLETED) {
       await this.escrowService.payout(collab);
     } else if (next === ECollaborationStatus.CANCELLED) {
       await this.escrowService.unreserve(collab);

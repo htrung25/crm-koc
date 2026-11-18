@@ -60,3 +60,12 @@ export type DepositWithQr = {
   accountNumber: string;
   qrUrl: string;
 };
+
+/** Dòng RETURNING của lượt quét lệnh rút quá hạn (tên cột snake_case). */
+export type OverdueWithdrawalRow = {
+  id: string;
+  transaction_code: string;
+  amount: string;
+  reviewed_by: string | null;
+  processing_started_at: Date;
+};

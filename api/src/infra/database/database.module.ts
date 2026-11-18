@@ -23,6 +23,7 @@ import { KycDocument } from '../../module/kyc/entities/kyc-document.entity';
 import { KycDocumentView } from '../../module/kyc/entities/kyc-document-view.entity';
 import { StorageObject } from '../../common/entities/storage-object.entity';
 import { AuditLog } from '../../module/admin/entities/audit-log.entity';
+import { AdminNotification } from '../../module/admin/entities/admin-notification.entity';
 import { Campaign } from '../../module/brand/entities/campaign.entity';
 import { CampaignCategory } from '../../module/brand/entities/campaign-category.entity';
 import { CampaignDeliverable } from '../../module/brand/entities/campaign-deliverable.entity';
@@ -66,6 +67,7 @@ import { CampaignApplication } from '../../module/collaboration/entities/campaig
               KycDocumentView,
               StorageObject,
               AuditLog,
+              AdminNotification,
               CampaignCategory,
               Campaign,
               CampaignDeliverable,
@@ -117,6 +119,7 @@ import { CampaignApplication } from '../../module/collaboration/entities/campaig
             KycDocumentView,
             StorageObject,
             AuditLog,
+            AdminNotification,
             CampaignCategory,
             Campaign,
             CampaignDeliverable,

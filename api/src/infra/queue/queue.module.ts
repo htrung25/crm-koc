@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EmailQueueService } from '../email/email-queue.service';
 import {
+  QUEUE_ADMIN,
   QUEUE_CAMPAIGN,
   QUEUE_EMAIL,
   QUEUE_KYC,
@@ -39,6 +40,7 @@ import { StorageQueueService } from '../storage/storage-queue.service';
       { name: QUEUE_KYC },
       { name: QUEUE_CAMPAIGN },
       { name: QUEUE_PAYMENT },
+      { name: QUEUE_ADMIN },
     ),
   ],
   providers: [EmailQueueService, StorageQueueService],

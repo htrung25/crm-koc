@@ -35,6 +35,9 @@ import { Withdrawal } from '../payment/entities/withdrawal.entity';
 import { Wallet } from '../payment/entities/wallet.entity';
 import { WalletTransaction } from '../payment/entities/wallet-transaction.entity';
 import { QueueModule } from '../../infra/queue/queue.module';
+import { AdminNotificationController } from './admin-notification.controller';
+import { AdminNotificationService } from './admin-notification.service';
+import { AdminNotification } from './entities/admin-notification.entity';
 
 @Module({
   imports: [
@@ -48,6 +51,7 @@ import { QueueModule } from '../../infra/queue/queue.module';
       Withdrawal,
       Wallet,
       WalletTransaction,
+      AdminNotification,
     ]),
     SecurityModule,
     IpWhitelistModule,
@@ -61,6 +65,7 @@ import { QueueModule } from '../../infra/queue/queue.module';
   controllers: [
     AdminCollaborationController,
     AdminWithdrawalController,
+    AdminNotificationController,
     AdminController,
     AdminProfileController,
     BrandListController,
@@ -79,6 +84,7 @@ import { QueueModule } from '../../infra/queue/queue.module';
     CampaignReviewService,
     AdminCollaborationService,
     AdminWithdrawalService,
+    AdminNotificationService,
   ],
   exports: [AdminService, AdminProfileService, AuditLogService],
 })
