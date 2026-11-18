@@ -43,6 +43,11 @@ import {
   WITHDRAWAL_USER_FIELDS,
 } from './constants/payment.constants';
 import type { WithdrawalItem } from './types/payment.types';
+import {
+  EAdminNotificationResource,
+  EAdminNotificationType,
+} from '../../common/enum/admin-notification.enum';
+import { notifyAdmins } from '../admin/util/admin-notification.util';
 
 @Injectable()
 export class WithdrawalService {
@@ -203,6 +208,19 @@ export class WithdrawalService {
       status: EWalletTransactionsStatus.PENDING,
       withdrawalId: withdrawal.id,
     });
+
+    await notifyAdmins(this.withdrawalRepository, [
+      {
+        type: EAdminNotificationType.WITHDRAWAL_CREATED,
+        resourceType: EAdminNotificationResource.WITHDRAWAL,
+        resourceId: withdrawal.id,
+        payload: {
+          transactionCode: withdrawal.transactionCode,
+          amount: withdrawal.amount,
+          accountId,
+        },
+      },
+    ]);
 
     // Đọc lại để có net_amount do DB tính.
     return this.withdrawalRepository.findOneByOrFail({ id: withdrawal.id });

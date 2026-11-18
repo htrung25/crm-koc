@@ -1094,6 +1094,202 @@
         ]
       }
     },
+    "/admin/notifications": {
+      "get": {
+        "description": "Disputes and withdrawals in one feed; classify by type. Expired ones are not returned.",
+        "operationId": "AdminNotificationController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "true = unread only",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/EAdminNotificationType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AdminNotificationItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed filter value"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "My notifications, newest first",
+        "tags": [
+          "Admin-Notification"
+        ]
+      }
+    },
+    "/admin/notifications/unread-count": {
+      "get": {
+        "operationId": "AdminNotificationController_countUnread",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Unread count for the badge",
+        "tags": [
+          "Admin-Notification"
+        ]
+      }
+    },
+    "/admin/notifications/read-all": {
+      "patch": {
+        "operationId": "AdminNotificationController_markAllRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Mark all my notifications as read",
+        "tags": [
+          "Admin-Notification"
+        ]
+      }
+    },
+    "/admin/notifications/{id}/read": {
+      "patch": {
+        "operationId": "AdminNotificationController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Marked as read"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires admin role and allowed IP"
+          },
+          "404": {
+            "description": "Not found, not yours, or already expired"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Mark one notification as read (idempotent)",
+        "tags": [
+          "Admin-Notification"
+        ]
+      }
+    },
     "/admin/admin-user": {
       "get": {
         "operationId": "AdminController_findAll",
@@ -7094,6 +7290,98 @@
         },
         "required": [
           "adminNote"
+        ]
+      },
+      "EAdminNotificationType": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue"
+      },
+      "EAdminNotificationResource": {
+        "type": "string",
+        "enum": [
+          "collaboration",
+          "withdrawal"
+        ]
+      },
+      "AdminNotificationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EAdminNotificationType"
+              }
+            ]
+          },
+          "resourceType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EAdminNotificationResource"
+              }
+            ]
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Snapshot at notify time. disputed: disputeReason, disputedByRole, brandId, creatorId. new withdrawal: transactionCode, amount, accountId. overdue: transactionCode, amount, claimedBy, processingStartedAt"
+          },
+          "readAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Last time it was raised; expires after the TTL from here"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "resourceType",
+          "resourceId",
+          "payload",
+          "readAt",
+          "createdAt"
+        ]
+      },
+      "UnreadCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "ReadAllResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "updated"
         ]
       },
       "EAdminRole": {

@@ -26,6 +26,7 @@ import { StorageGcService } from '../infra/storage/storage-gc.service';
 import { StorageProcessor } from '../infra/storage/processors/storage.processor';
 import { QueueModule } from '../infra/queue/queue.module';
 import {
+  QUEUE_ADMIN,
   QUEUE_CAMPAIGN,
   QUEUE_EMAIL,
   QUEUE_KYC,
@@ -48,6 +49,8 @@ import { OtpService } from '../security/otp.service';
 import { KafkaModule } from '../infra/kafka/kafka.module';
 import { Withdrawal } from '../module/payment/entities/withdrawal.entity';
 import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdrawal-overdue.processor';
+import { AdminNotification } from '../module/admin/entities/admin-notification.entity';
+import { AdminNotificationPurgeProcessor } from '../module/admin/processors/admin-notification-purge.processor';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -70,6 +73,7 @@ import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdra
       CampaignReviewSubmission,
       CampaignApplication,
       Withdrawal,
+      AdminNotification,
     ]),
   ],
   controllers: [WorkerHealthController],
@@ -90,6 +94,7 @@ import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdra
     CampaignTransitionService,
     EscrowExpiryProcessor,
     WithdrawalOverdueProcessor,
+    AdminNotificationPurgeProcessor,
     {
       provide: BULL_HEALTH_QUEUES,
       inject: [
@@ -98,6 +103,7 @@ import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdra
         getQueueToken(QUEUE_KYC),
         getQueueToken(QUEUE_CAMPAIGN),
         getQueueToken(QUEUE_PAYMENT),
+        getQueueToken(QUEUE_ADMIN),
       ],
       useFactory: (...queues: Queue[]) => queues,
     },
