@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -74,7 +73,7 @@ export class WithdrawalService {
     // KYC tính theo (account, role): account có cả hai vai trò phải KYC đúng
     // vai trò đang dùng. isVerified đã coi hồ sơ quá expiresAt là chưa KYC.
     if (!(await this.kycService.isVerified(accountId, role))) {
-      throw new ForbiddenException({
+      throw new UnprocessableEntityException({
         businessCode: EBusinessCode.WITHDRAWAL_KYC_REQUIRED,
         message: 'kyc must be verified before withdrawing',
       });

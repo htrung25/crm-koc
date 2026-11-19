@@ -63,7 +63,7 @@ export class WithdrawalController {
     description: 'Token is missing, invalid or expired',
   })
   @ApiForbiddenResponse({
-    description: 'Not a creator or brand account, or KYC not verified (8001)',
+    description: 'Not a creator or brand account',
   })
   @ApiNotFoundResponse({ description: 'Bank account does not exist' })
   @ApiConflictResponse({
@@ -72,7 +72,7 @@ export class WithdrawalController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
+      'KYC not verified (8001), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
   })
   async create(
     @Request() request: { user: AuthenticatedAccount },

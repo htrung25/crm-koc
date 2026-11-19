@@ -4586,7 +4586,7 @@
             "description": "Token is missing, invalid or expired"
           },
           "403": {
-            "description": "Not a creator or brand account, or KYC not verified (8001)"
+            "description": "Not a creator or brand account"
           },
           "404": {
             "description": "Bank account does not exist"
@@ -4595,7 +4595,7 @@
             "description": "A withdrawal is already pending or processing (8004). Users cannot cancel; support rejects it"
           },
           "422": {
-            "description": "Available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)"
+            "description": "KYC not verified (8001), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)"
           }
         },
         "security": [
