@@ -69,7 +69,7 @@ export class WithdrawalService {
     role: ERole | null,
     dto: WithdrawalDto,
     idempotencyKey?: string,
-  ): Promise<Withdrawal> {
+  ): Promise<WithdrawalItem> {
     assertPaymentRole(role);
     // KYC tính theo (account, role): account có cả hai vai trò phải KYC đúng
     // vai trò đang dùng. isVerified đã coi hồ sơ quá expiresAt là chưa KYC.
@@ -86,13 +86,14 @@ export class WithdrawalService {
         idempotencyKey,
       });
       if (existing) {
-        return existing;
+        return this.findOne(accountId, existing.id);
       }
     }
 
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.insertWithdrawal(accountId, dto, idempotencyKey);
+        const id = await this.insertWithdrawal(accountId, dto, idempotencyKey);
+        return await this.findOne(accountId, id);
       } catch (error) {
         const constraint = uniqueViolationOf(error);
         // Request song song cùng key: bên kia thắng, transaction bên này đã
@@ -101,10 +102,11 @@ export class WithdrawalService {
           idempotencyKey &&
           constraint === 'UQ_withdrawals_account_idempotency'
         ) {
-          return this.withdrawalRepository.findOneByOrFail({
+          const winner = await this.withdrawalRepository.findOneByOrFail({
             accountId,
             idempotencyKey,
           });
+          return this.findOne(accountId, winner.id);
         }
         if (constraint === 'UQ_withdrawals_account_open') {
           throw new ConflictException({
@@ -130,7 +132,7 @@ export class WithdrawalService {
     accountId: string,
     dto: WithdrawalDto,
     idempotencyKey?: string,
-  ): Promise<Withdrawal> {
+  ): Promise<string> {
     const bankAccount = await this.bankAccountRepository.findOneBy({
       id: dto.bankAccountId,
       accountId,
@@ -222,8 +224,7 @@ export class WithdrawalService {
       },
     ]);
 
-    // Đọc lại để có net_amount do DB tính.
-    return this.withdrawalRepository.findOneByOrFail({ id: withdrawal.id });
+    return withdrawal.id;
   }
 
   private async feePercent(): Promise<number> {
