@@ -1499,7 +1499,7 @@
             "description": "Email already belongs to another account"
           },
           "422": {
-            "description": "Change would lock the caller out of their own whitelist; set acknowledgeSelfLockout to override"
+            "description": "Change would lock the caller out of their own whitelist (set acknowledgeSelfLockout to override), blocking yourself (2003), or blocking the last active super admin (2004)"
           }
         },
         "security": [
@@ -1546,6 +1546,9 @@
           },
           "404": {
             "description": "Account not found"
+          },
+          "422": {
+            "description": "Deleting yourself (2003), or the last active super admin (2004)"
           }
         },
         "security": [
@@ -1601,6 +1604,9 @@
           },
           "404": {
             "description": "Account not found"
+          },
+          "422": {
+            "description": "Blocking yourself (2003), or the last active super admin (2004)"
           }
         },
         "security": [

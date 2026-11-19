@@ -20,6 +20,10 @@ export enum EBusinessCode {
   INVALID_IP_FORMAT = 2000,
   INVALID_CIDR_FORMAT = 2001,
   IP_WHITELIST_WOULD_LOCK_YOU_OUT = 2002,
+  /** Admin tự ban/suspend/xoá chính mình. */
+  ADMIN_CANNOT_REMOVE_SELF = 2003,
+  /** Thao tác làm hệ thống không còn super admin nào hoạt động. */
+  LAST_SUPER_ADMIN = 2004,
 
   SYSTEM_UNDER_MAINTENANCE = 5000,
 

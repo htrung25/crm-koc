@@ -97,7 +97,7 @@ export class AdminController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Change would lock the caller out of their own whitelist; set acknowledgeSelfLockout to override',
+      'Change would lock the caller out of their own whitelist (set acknowledgeSelfLockout to override), blocking yourself (2003), or blocking the last active super admin (2004)',
   })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -130,8 +130,15 @@ export class AdminController {
   @ApiNotFoundResponse({
     description: 'Account not found',
   })
-  async delete(@Param('id', ParseUUIDPipe) id: string) {
-    return this.adminService.deleteAdminById(id);
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Deleting yourself (2003), or the last active super admin (2004)',
+  })
+  async delete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() request: { user: AuthenticatedAccount },
+  ) {
+    return this.adminService.deleteAdminById(request.user.id, id);
   }
 
   @Patch('/admin-user/:id/status')
@@ -148,10 +155,15 @@ export class AdminController {
     description: 'Requires super admin role, or IP not whitelisted',
   })
   @ApiNotFoundResponse({ description: 'Account not found' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Blocking yourself (2003), or the last active super admin (2004)',
+  })
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAdminUserDto,
+    @Request() request: { user: AuthenticatedAccount },
   ) {
-    return this.adminService.updateStatus(id, dto);
+    return this.adminService.updateStatus(request.user.id, id, dto);
   }
 }
