@@ -9,7 +9,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+import { Transactional } from 'typeorm-transactional';
+import { EBusinessCode } from '../../common/enum/business-code.enum';
+import { AdminStatus } from './constants/status.enum';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ERole } from '../../common/enum/roles.enum';
@@ -81,7 +85,9 @@ export class AdminService {
     };
   }
 
+  @Transactional()
   async updateStatus(
+    callerId: string,
     id: string,
     dto: UpdateAdminUserDto,
   ): Promise<AuthenticatedAccount> {
@@ -96,17 +102,22 @@ export class AdminService {
       );
     }
 
-    account.status = assertNumericEnum(EAccountStatus, dto.status, 'status');
+    const next = assertNumericEnum(EAccountStatus, dto.status, 'status');
+    if (next !== EAccountStatus.ACTIVE) {
+      await this.assertAdminAccessKept(callerId, id);
+    }
+    account.status = next;
     if (dto.statusReason !== undefined) {
       account.statusReason = dto.statusReason;
     }
 
     const saved = await this.authRepository.save(account);
-    await this.revokeAccess(id, account.status);
-
-    await this.auditLogService.write({
+    // writeRequired: audit lỗi bị nuốt thì COMMIT thành ROLLBACK lặng lẽ.
+    // Ghi trước revokeAccess để rollback không huỷ phiên oan.
+    await this.auditLogService.writeRequired({
       category: EAuditLogCategory.AUDIT,
       action: ELoginAction.UPDATE,
+      accountId: callerId,
       resourceType: 'admin_user',
       resourceId: id,
       metadata: {
@@ -114,6 +125,7 @@ export class AdminService {
         statusReason: account.statusReason,
       },
     });
+    await this.revokeAccess(id, account.status);
 
     const { password: _password, ...result } = saved;
     return result;
@@ -146,12 +158,16 @@ export class AdminService {
     return { ...this.toAdminResponse(account, entries), adminRole };
   }
 
+  @Transactional()
   async updateAdminById(
     id: string,
     dto: UpdateAdminUserDto,
     caller: { accountId: string; clientIp: string },
   ): Promise<AdminDetail> {
     let account = await this.requireAdmin(id);
+    if (dto.status !== undefined && dto.status !== EAccountStatus.ACTIVE) {
+      await this.assertAdminAccessKept(caller.accountId, id);
+    }
     account = await this.applyAccountFields(account, dto);
 
     let entries: string[];
@@ -182,7 +198,7 @@ export class AdminService {
     }
 
     const result = { ...this.toAdminResponse(account, entries), adminRole };
-    await this.auditLogService.write({
+    await this.auditLogService.writeRequired({
       category: EAuditLogCategory.AUDIT,
       action: ELoginAction.UPDATE,
       accountId: caller.accountId,
@@ -194,20 +210,65 @@ export class AdminService {
     return result;
   }
 
-  async deleteAdminById(id: string): Promise<AdminDetail> {
+  @Transactional()
+  async deleteAdminById(callerId: string, id: string): Promise<AdminDetail> {
     const response = await this.findAdminById(id);
+    await this.assertAdminAccessKept(callerId, id);
     await this.authRepository.delete(id);
-    await this.revokeAccess(id);
-
-    await this.auditLogService.write({
+    await this.auditLogService.writeRequired({
       category: EAuditLogCategory.AUDIT,
       action: ELoginAction.DELETE,
+      accountId: callerId,
       resourceType: 'admin_user',
       resourceId: id,
       metadata: { email: response.email, name: response.name },
     });
+    await this.revokeAccess(id);
 
     return response;
+  }
+
+  /** Không tự khoá/xoá chính mình, và luôn còn ≥ 1 super admin hoạt động. */
+  private async assertAdminAccessKept(
+    callerId: string,
+    targetId: string,
+  ): Promise<void> {
+    if (callerId === targetId) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.ADMIN_CANNOT_REMOVE_SELF,
+        message: 'you cannot ban, suspend or delete your own account',
+      });
+    }
+    // Khoá trước rồi mới đếm bằng câu lệnh mới: hai super admin khoá nhau cùng
+    // lúc thì người sau đợi, rồi thấy số đã giảm.
+    await this.adminUserRepository.query(
+      // ORDER BY: mọi transaction khoá cùng thứ tự thì không deadlock.
+      `SELECT 1 FROM "admin_users" WHERE "admin_role" = $1 ORDER BY "account_id" FOR UPDATE`,
+      [EAdminRole.SUPER_ADMIN],
+    );
+    const [row] = await this.adminUserRepository.query<
+      { target: boolean; others: number }[]
+    >(
+      `
+      SELECT COALESCE(bool_or(au."account_id" = $4), false) AS target,
+             count(*) FILTER (WHERE au."account_id" <> $4)::int AS others
+        FROM "admin_users" au
+        JOIN "accounts" a ON a."id" = au."account_id"
+       WHERE au."admin_role" = $1 AND au."status" = $2 AND a."status" = $3
+      `,
+      [
+        EAdminRole.SUPER_ADMIN,
+        AdminStatus.ACTIVE,
+        EAccountStatus.ACTIVE,
+        targetId,
+      ],
+    );
+    if (row.target && row.others === 0) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.LAST_SUPER_ADMIN,
+        message: 'at least one active super admin must remain',
+      });
+    }
   }
 
   private async applyAccountFields(
