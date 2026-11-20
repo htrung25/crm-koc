@@ -72,7 +72,7 @@ export class WithdrawalController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'KYC not verified (8001), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
+      'KYC not verified for every role this account has a profile for (8001, body.missingRoles), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
   })
   async create(
     @Request() request: { user: AuthenticatedAccount },

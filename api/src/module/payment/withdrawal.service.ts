@@ -22,6 +22,7 @@ import { paginate, PaginatedResult } from '../../common/util/pagination.util';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { fromCents, percentOf, toCents } from '../../common/util/money.util';
 import { assertPaymentRole } from '../../common/util/payment.util';
+import type { KycRole } from '../kyc/types/kyc.types';
 import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import {
   EWalletTransactionsStatus,
@@ -70,15 +71,7 @@ export class WithdrawalService {
     idempotencyKey?: string,
   ): Promise<WithdrawalItem> {
     assertPaymentRole(role);
-    // KYC tính theo (account, role): account có cả hai vai trò phải KYC đúng
-    // vai trò đang dùng. isVerified đã coi hồ sơ quá expiresAt là chưa KYC.
-    if (!(await this.kycService.isVerified(accountId, role))) {
-      throw new UnprocessableEntityException({
-        businessCode: EBusinessCode.WITHDRAWAL_KYC_REQUIRED,
-        message: 'kyc must be verified before withdrawing',
-      });
-    }
-
+    // Replay trả kết quả gốc trước mọi kiểm tra: KYC đổi sau khi tạo không được biến replay thành 422.
     if (idempotencyKey) {
       const existing = await this.withdrawalRepository.findOneBy({
         accountId,
@@ -87,6 +80,22 @@ export class WithdrawalService {
       if (existing) {
         return this.findOne(accountId, existing.id);
       }
+    }
+
+    // Ví dùng chung mọi vai trò: phải KYC đủ mọi vai trò account đã
+    // có profile, không chỉ vai trò trong token. isVerified coi hồ sơ hết hạn là chưa KYC.
+    const missingRoles: KycRole[] = [];
+    for (const r of await this.profileRoles(accountId, role)) {
+      if (!(await this.kycService.isVerified(accountId, r))) {
+        missingRoles.push(r);
+      }
+    }
+    if (missingRoles.length) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.WITHDRAWAL_KYC_REQUIRED,
+        message: `kyc must be verified before withdrawing: ${missingRoles.join(', ')}`,
+        missingRoles,
+      });
     }
 
     for (let attempt = 1; ; attempt++) {
@@ -224,6 +233,23 @@ export class WithdrawalService {
     ]);
 
     return withdrawal.id;
+  }
+
+  //Vai trò đang dùng + mọi vai trò account đã có profile
+  private async profileRoles(
+    accountId: string,
+    current: KycRole,
+  ): Promise<KycRole[]> {
+    const [row] = await this.withdrawalRepository.query<
+      Record<KycRole, boolean>[]
+    >(
+      `SELECT EXISTS (SELECT 1 FROM "brand_profiles" WHERE "account_id" = $1) AS "brand",
+              EXISTS (SELECT 1 FROM "creator_profiles" WHERE "account_id" = $1) AS "creator"`,
+      [accountId],
+    );
+    return ([ERole.BRAND, ERole.CREATOR] as const).filter(
+      (r) => r === current || row[r],
+    );
   }
 
   private async feePercent(): Promise<number> {
