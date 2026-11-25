@@ -72,7 +72,7 @@ export class WithdrawalController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'KYC not verified for every role this account has a profile for (8001, body.missingRoles), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
+      'Identity KYC (tier 1) not verified (8001); bank account holder name does not match the verified identity or business name (8005, compared ignoring diacritics, case and extra spaces, abbreviations are not accepted); available balance is not enough (8000); amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)',
   })
   async create(
     @Request() request: { user: AuthenticatedAccount },

@@ -140,6 +140,8 @@ export class EmailService {
     to: string;
     displayName: string;
     status: string;
+    /** Nhãn tầng: account có thể có cả KYC cá nhân lẫn doanh nghiệp. */
+    tier: string;
     rejectReason?: string | null;
     reviewNote?: string | null;
   }): Promise<boolean> {
@@ -161,7 +163,7 @@ export class EmailService {
     const content = `
       <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
-        Your KYC submission status has been updated to: <strong style="text-transform: uppercase;">${escapeHtml(opts.status)}</strong>.
+        Your <strong>${escapeHtml(opts.tier)}</strong> KYC submission status has been updated to: <strong style="text-transform: uppercase;">${escapeHtml(opts.status)}</strong>.
       </p>
       ${detailSection ? `<div style="background:#f3f4f6;padding:16px;border-radius:6px;margin-bottom:16px;">${detailSection}</div>` : ''}
       <p style="margin:16px 0 0;font-size:14px;color:#6b7280;line-height:1.6;">
@@ -174,8 +176,8 @@ export class EmailService {
     await sgMail.send({
       from: this.from,
       to: opts.to,
-      subject: `[CRM-KOC] KYC Status Update: ${opts.status.toUpperCase()}`,
-      text: `Hello ${opts.displayName},\n\nYour KYC submission status has been updated to: ${opts.status.toUpperCase()}.\n\nBest regards,\nCRM-KOC System`,
+      subject: `[CRM-KOC] ${opts.tier} KYC status update: ${opts.status.toUpperCase()}`,
+      text: `Hello ${opts.displayName},\n\nYour ${opts.tier} KYC submission status has been updated to: ${opts.status.toUpperCase()}.\n\nBest regards,\nCRM-KOC System`,
       html: this.getBaseHtml(content),
     });
     return true;

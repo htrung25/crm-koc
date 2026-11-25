@@ -8,7 +8,10 @@ import { Raw, Repository } from 'typeorm';
 import { EmailService } from '../email.service';
 import { EKycRejectReason } from '../../../common/enum/kyc.enum';
 import { AuthEntity } from '../../../module/auth/entities/auth.entity';
-import { KYC_STATUS_LABEL } from '../../../module/kyc/constants/kyc.constants';
+import {
+  KYC_STATUS_LABEL,
+  KYC_TIER_LABEL,
+} from '../../../module/kyc/constants/kyc.constants';
 import { KycSubmission } from '../../../module/kyc/entities/kyc-submission.entity';
 import { OtpService } from '../../../security/otp.service';
 import {
@@ -151,6 +154,7 @@ export class EmailProcessor extends WorkerHost {
         to: email,
         displayName: submission.account.name || 'Valued User',
         status: KYC_STATUS_LABEL[status],
+        tier: KYC_TIER_LABEL[submission.tier],
         rejectReason: submission.rejectReason
           ? EKycRejectReason[submission.rejectReason]
           : null,

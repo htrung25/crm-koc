@@ -8,7 +8,13 @@ export type {
   KycReviewCommand,
 } from '../interfaces/kyc.interfaces';
 
+/** Vai trò của người thao tác (actor), không còn là khoá của hồ sơ KYC. */
 export type KycRole = ERole.BRAND | ERole.CREATOR;
+/** Tên đã xác minh còn hiệu lực, dùng đối chiếu chủ tài khoản ngân hàng. */
+export type KycVerifiedNames = {
+  identity: string | null;
+  business: string | null;
+};
 export type KycListItem = Pick<KycSubmission, (typeof KYC_LIST_FIELDS)[number]>;
 export type KycOpeningPlan =
   | { kind: 'reuse'; submission: KycSubmission }

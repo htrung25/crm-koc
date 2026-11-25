@@ -22,7 +22,8 @@ import { paginate, PaginatedResult } from '../../common/util/pagination.util';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { fromCents, percentOf, toCents } from '../../common/util/money.util';
 import { assertPaymentRole } from '../../common/util/payment.util';
-import type { KycRole } from '../kyc/types/kyc.types';
+import type { KycVerifiedNames } from '../kyc/types/kyc.types';
+import { normalizeName } from '../../common/util/name.util';
 import { ESortField, ESortOrder } from '../../common/enum/sort-fields.enum';
 import {
   EWalletTransactionsStatus,
@@ -82,25 +83,23 @@ export class WithdrawalService {
       }
     }
 
-    // Ví dùng chung mọi vai trò: phải KYC đủ mọi vai trò account đã
-    // có profile, không chỉ vai trò trong token. isVerified coi hồ sơ hết hạn là chưa KYC.
-    const missingRoles: KycRole[] = [];
-    for (const r of await this.profileRoles(accountId, role)) {
-      if (!(await this.kycService.isVerified(accountId, r))) {
-        missingRoles.push(r);
-      }
-    }
-    if (missingRoles.length) {
+    // KYC theo account (docs/kyc/T01): rút tiền cần tầng 1 cá nhân, bất kể vai trò.
+    const names = await this.kycService.verifiedNames(accountId);
+    if (!names.identity) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.WITHDRAWAL_KYC_REQUIRED,
-        message: `kyc must be verified before withdrawing: ${missingRoles.join(', ')}`,
-        missingRoles,
+        message: 'identity kyc must be verified before withdrawing',
       });
     }
 
     for (let attempt = 1; ; attempt++) {
       try {
-        const id = await this.insertWithdrawal(accountId, dto, idempotencyKey);
+        const id = await this.insertWithdrawal(
+          accountId,
+          dto,
+          names,
+          idempotencyKey,
+        );
         return await this.findOne(accountId, id);
       } catch (error) {
         const constraint = uniqueViolationOf(error);
@@ -139,6 +138,7 @@ export class WithdrawalService {
   private async insertWithdrawal(
     accountId: string,
     dto: WithdrawalDto,
+    names: KycVerifiedNames,
     idempotencyKey?: string,
   ): Promise<string> {
     const bankAccount = await this.bankAccountRepository.findOneBy({
@@ -147,6 +147,18 @@ export class WithdrawalService {
     });
     if (!bankAccount) {
       throw new NotFoundException('bank account does not exist');
+    }
+    // Tiền chỉ về tài khoản đứng tên người đã KYC, hoặc tên pháp nhân tầng 2.
+    const holder = normalizeName(bankAccount.accountHolderName);
+    const allowed = [names.identity, names.business].filter(
+      (name): name is string => !!name,
+    );
+    if (!allowed.some((name) => normalizeName(name) === holder)) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.WITHDRAWAL_HOLDER_NAME_MISMATCH,
+        message:
+          'bank account holder name must match your verified identity or business name',
+      });
     }
 
     const amountCents = toCents(dto.amount);
@@ -233,23 +245,6 @@ export class WithdrawalService {
     ]);
 
     return withdrawal.id;
-  }
-
-  //Vai trò đang dùng + mọi vai trò account đã có profile
-  private async profileRoles(
-    accountId: string,
-    current: KycRole,
-  ): Promise<KycRole[]> {
-    const [row] = await this.withdrawalRepository.query<
-      Record<KycRole, boolean>[]
-    >(
-      `SELECT EXISTS (SELECT 1 FROM "brand_profiles" WHERE "account_id" = $1) AS "brand",
-              EXISTS (SELECT 1 FROM "creator_profiles" WHERE "account_id" = $1) AS "creator"`,
-      [accountId],
-    );
-    return ([ERole.BRAND, ERole.CREATOR] as const).filter(
-      (r) => r === current || row[r],
-    );
   }
 
   private async feePercent(): Promise<number> {

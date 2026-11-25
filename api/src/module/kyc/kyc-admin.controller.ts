@@ -13,6 +13,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -127,12 +128,19 @@ export class KycAdminController {
   @ApiOperation({
     summary: 'Approve, ask for more info, reject, or revoke. kyc.review only',
     description:
-      'Từ chối ở lượt thứ 3 sẽ chuyển thẳng sang LOCKED — người dùng hết ' +
-      'đường nộp lại và trạng thái phải nói đúng điều đó.',
+      'Rejecting the 3rd attempt goes straight to LOCKED: the user has no ' +
+      'attempts left and the status must say so. Verifying requires the data ' +
+      'read from the documents: tier 1 fullName, idNumber, dateOfBirth, ' +
+      'idExpiresAt; tier 2 legalName, taxCode.',
   })
   @ApiOkResponse({ type: KycSubmissionDto })
   @ApiBadRequestResponse({
-    description: 'Transition not allowed, or missing reason/note',
+    description:
+      'Transition not allowed, missing reason/note, or missing tier data on verify (6007)',
+  })
+  @ApiConflictResponse({
+    description:
+      'ID number already verified on another account (6005), or tax code shared with other accounts (6006, body.accountIds; resend with allowSharedTaxCode)',
   })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',

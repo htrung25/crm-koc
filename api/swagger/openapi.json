@@ -3883,9 +3883,19 @@
     },
     "/kyc/submissions": {
       "post": {
-        "description": "Đã có hồ sơ đang mở thì trả lại chính nó — bấm hai lần không tạo hai hồ sơ. Lần trước bị từ chối thì mở lượt kế tiếp và kế thừa tài liệu cũ.",
+        "description": "KYC thuộc account, không theo vai trò: đổi brand ↔ creator vẫn giữ. Tier 1 (cá nhân) cần để rút tiền và gửi campaign; tier 2 (doanh nghiệp) cần để gửi campaign. Đã có hồ sơ đang mở thì trả lại chính nó. Lần trước bị từ chối thì mở lượt kế tiếp và kế thừa tài liệu cũ.",
         "operationId": "KycController_open",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "tier",
+            "required": true,
+            "in": "query",
+            "description": "1 = identity (CCCD), 2 = business (license + tax)",
+            "schema": {
+              "$ref": "#/components/schemas/EKycTier"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": "",
@@ -3897,6 +3907,9 @@
               }
             }
           },
+          "400": {
+            "description": "Malformed tier"
+          },
           "401": {
             "description": "Token is missing, invalid or expired"
           },
@@ -3904,7 +3917,7 @@
             "description": "KYC attempts exhausted"
           },
           "409": {
-            "description": "KYC is already verified for this role"
+            "description": "KYC is already verified for this tier"
           }
         },
         "security": [
@@ -3912,7 +3925,7 @@
             "access-token": []
           }
         ],
-        "summary": "Open a KYC submission for your active role",
+        "summary": "Open a KYC submission for one tier of your account",
         "tags": [
           "KYC"
         ]
@@ -3920,6 +3933,7 @@
     },
     "/kyc/submissions/me/documents": {
       "post": {
+        "description": "Tier is derived from docType: 3/4/5 go to identity (tier 1), 1/2 go to business (tier 2).",
         "operationId": "KycController_uploadDocument",
         "parameters": [],
         "requestBody": {
@@ -3958,7 +3972,7 @@
             }
           },
           "400": {
-            "description": "Unsupported file type, too large, or wrong doc type for role"
+            "description": "Unsupported file type, too large, or malformed docType"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -4022,7 +4036,17 @@
     "/kyc/submissions/me/submit": {
       "post": {
         "operationId": "KycController_submit",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "tier",
+            "required": true,
+            "in": "query",
+            "description": "1 = identity (CCCD), 2 = business (license + tax)",
+            "schema": {
+              "$ref": "#/components/schemas/EKycTier"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -4035,7 +4059,7 @@
             }
           },
           "400": {
-            "description": "Missing required documents"
+            "description": "Missing required documents, or malformed tier"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -4049,7 +4073,7 @@
             "access-token": []
           }
         ],
-        "summary": "Send your submission to the review queue",
+        "summary": "Send your submission of one tier to the review queue",
         "tags": [
           "KYC"
         ]
@@ -4058,17 +4082,30 @@
     "/kyc/submissions/me": {
       "get": {
         "operationId": "KycController_findMine",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "tier",
+            "required": true,
+            "in": "query",
+            "description": "1 = identity (CCCD), 2 = business (license + tax)",
+            "schema": {
+              "$ref": "#/components/schemas/EKycTier"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KycSubmissionDto"
+                  "$ref": "#/components/schemas/KycMineResponseDto"
                 }
               }
             }
+          },
+          "400": {
+            "description": "Malformed tier"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -4079,7 +4116,7 @@
             "access-token": []
           }
         ],
-        "summary": "Your latest submission, its documents and attempts left",
+        "summary": "Your latest submission of one tier, its documents and attempts left",
         "tags": [
           "KYC"
         ]
@@ -4121,15 +4158,11 @@
             }
           },
           {
-            "name": "role",
+            "name": "tier",
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string",
-              "enum": [
-                "brand",
-                "creator"
-              ]
+              "$ref": "#/components/schemas/EKycTier"
             }
           }
         ],
@@ -4272,7 +4305,7 @@
     },
     "/admin/kyc/{id}/status": {
       "patch": {
-        "description": "Từ chối ở lượt thứ 3 sẽ chuyển thẳng sang LOCKED — người dùng hết đường nộp lại và trạng thái phải nói đúng điều đó.",
+        "description": "Rejecting the 3rd attempt goes straight to LOCKED: the user has no attempts left and the status must say so. Verifying requires the data read from the documents: tier 1 fullName, idNumber, dateOfBirth, idExpiresAt; tier 2 legalName, taxCode.",
         "operationId": "KycAdminController_review",
         "parameters": [
           {
@@ -4306,7 +4339,7 @@
             }
           },
           "400": {
-            "description": "Transition not allowed, or missing reason/note"
+            "description": "Transition not allowed, missing reason/note, or missing tier data on verify (6007)"
           },
           "401": {
             "description": "Token is missing, invalid or expired"
@@ -4316,6 +4349,9 @@
           },
           "404": {
             "description": "Submission not found"
+          },
+          "409": {
+            "description": "ID number already verified on another account (6005), or tax code shared with other accounts (6006, body.accountIds; resend with allowSharedTaxCode)"
           }
         },
         "security": [
@@ -4601,7 +4637,7 @@
             "description": "A withdrawal is already pending or processing (8004). Users cannot cancel; support rejects it"
           },
           "422": {
-            "description": "KYC not verified for every role this account has a profile for (8001, body.missingRoles), available balance is not enough (8000), amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)"
+            "description": "Identity KYC (tier 1) not verified (8001); bank account holder name does not match the verified identity or business name (8005, compared ignoring diacritics, case and extra spaces, abbreviations are not accepted); available balance is not enough (8000); amount below withdrawal.min_amount (8002) or above withdrawal.max_amount (8003)"
           }
         },
         "security": [
@@ -8907,6 +8943,13 @@
           "version"
         ]
       },
+      "EKycTier": {
+        "type": "string",
+        "enum": [
+          1,
+          2
+        ]
+      },
       "EKycStatus": {
         "type": "number",
         "enum": [
@@ -8940,11 +8983,11 @@
             "type": "string",
             "format": "uuid"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "brand",
-              "creator"
+          "tier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EKycTier"
+              }
             ]
           },
           "status": {
@@ -8953,6 +8996,33 @@
                 "$ref": "#/components/schemas/EKycStatus"
               }
             ]
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "idNumberLast4": {
+            "type": "string",
+            "nullable": true,
+            "example": "2345"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "idExpiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "legalName": {
+            "type": "string",
+            "nullable": true
+          },
+          "taxCode": {
+            "type": "string",
+            "nullable": true
           },
           "attemptNo": {
             "type": "number",
@@ -9001,8 +9071,14 @@
         "required": [
           "id",
           "accountId",
-          "role",
+          "tier",
           "status",
+          "fullName",
+          "idNumberLast4",
+          "dateOfBirth",
+          "idExpiresAt",
+          "legalName",
+          "taxCode",
           "attemptNo",
           "priority",
           "submittedAt",
@@ -9068,6 +9144,36 @@
           "createdAt"
         ]
       },
+      "KycMineResponseDto": {
+        "type": "object",
+        "properties": {
+          "submission": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/KycSubmissionDto"
+              }
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KycDocumentDto"
+            }
+          },
+          "attemptsLeft": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "submission",
+          "documents",
+          "attemptsLeft"
+        ]
+      },
       "ReviewKycDto": {
         "type": "object",
         "properties": {
@@ -9092,6 +9198,41 @@
             "type": "string",
             "maxLength": 2000,
             "description": "Bắt buộc khi rejectReason = 'other', hoặc khi status = more_info"
+          },
+          "fullName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Tier 1: name on ID"
+          },
+          "idNumber": {
+            "type": "string",
+            "example": "001099012345",
+            "description": "Tier 1: stored only as HMAC + last 4 digits"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "description": "Tier 1"
+          },
+          "idExpiresAt": {
+            "type": "string",
+            "format": "date",
+            "description": "Tier 1: ID expiry; KYC never outlives it"
+          },
+          "legalName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Tier 2: legal name"
+          },
+          "taxCode": {
+            "type": "string",
+            "example": "0101234567",
+            "description": "Tier 2"
+          },
+          "allowSharedTaxCode": {
+            "type": "boolean",
+            "default": false,
+            "description": "Tier 2: confirm the tax code may be shared with other verified accounts"
           }
         },
         "required": [

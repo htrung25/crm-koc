@@ -21,7 +21,7 @@ import {
   EAuditLogCategory,
   ELoginAction,
 } from '../../common/enum/audit-log.enum';
-import { ERole } from '../../common/enum/roles.enum';
+import { BRAND_KYC_TIERS } from '../kyc/constants/kyc.constants';
 import { ESortOrder } from '../../common/enum/sort-fields.enum';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { validateListQuery } from '../../common/util/list-query.util';
@@ -149,10 +149,16 @@ export class CampaignReviewService {
       ? await this.categories.findOneBy({ id: content.campaign.categoryId })
       : null;
     const now = new Date();
-    if (!(await this.kyc.isVerified(current.brandId, ERole.BRAND))) {
+    const missingTiers = await this.kyc.missingTiers(
+      current.brandId,
+      BRAND_KYC_TIERS,
+    );
+    if (missingTiers.length) {
       throw new ForbiddenException({
         businessCode: EBusinessCode.CAMPAIGN_BRAND_NOT_VERIFIED,
-        message: 'brand KYC is not verified or has expired',
+        message:
+          'brand identity or business KYC is not verified or has expired',
+        missingTiers,
       });
     }
     const { errors } = await this.campaignService.validateCampaign(

@@ -1,4 +1,8 @@
-import { EKycDocumentType, EKycStatus } from '../../../common/enum/kyc.enum';
+import {
+  EKycDocumentType,
+  EKycStatus,
+  EKycTier,
+} from '../../../common/enum/kyc.enum';
 import { ERole } from '../../../common/enum/roles.enum';
 import { KycTransitionMap } from '../types/kyc.types';
 
@@ -13,7 +17,7 @@ export const KYC_STATUS_LABEL: Record<EKycStatus, string> = {
   [EKycStatus.EXPIRED]: 'expired',
 };
 
-/** Trạng thái nằm TRONG partial unique index: mỗi (account, role) chỉ một. */
+/** Trạng thái nằm TRONG partial unique index: mỗi (account, tier) chỉ một. */
 export const OPEN_KYC_STATUSES = [
   EKycStatus.DRAFT,
   EKycStatus.PENDING,
@@ -23,29 +27,48 @@ export const OPEN_KYC_STATUSES = [
 /** Số lượt nộp tối đa. MORE_INFO không tính vào đây. */
 export const MAX_KYC_ATTEMPTS = 3;
 
-/** Giấy tờ bắt buộc theo vai trò — thiếu thì không cho chuyển sang PENDING. */
-export const REQUIRED_DOCUMENTS: Record<
-  ERole.BRAND | ERole.CREATOR,
-  EKycDocumentType[]
-> = {
-  [ERole.BRAND]: [
-    EKycDocumentType.BUSINESS_LICENSE,
-    EKycDocumentType.TAX_CERTIFICATE,
-  ],
-  [ERole.CREATOR]: [
+/** Giấy tờ bắt buộc theo tầng — thiếu thì không cho chuyển sang PENDING. */
+export const REQUIRED_DOCUMENTS: Record<EKycTier, EKycDocumentType[]> = {
+  [EKycTier.IDENTITY]: [
     EKycDocumentType.ID_CARD_FRONT,
     EKycDocumentType.ID_CARD_BACK,
     EKycDocumentType.PORTRAIT_WITH_ID,
   ],
+  [EKycTier.BUSINESS]: [
+    EKycDocumentType.BUSINESS_LICENSE,
+    EKycDocumentType.TAX_CERTIFICATE,
+  ],
 };
 
-/** Loại giấy tờ hợp lệ theo vai trò: brand không nộp CCCD và ngược lại. */
-export const ALLOWED_DOCUMENTS_BY_ROLE = REQUIRED_DOCUMENTS;
+/** Mỗi loại giấy tờ thuộc đúng một tầng: upload suy tầng từ docType. */
+export const DOCUMENT_TIER: Record<EKycDocumentType, EKycTier> = {
+  [EKycDocumentType.ID_CARD_FRONT]: EKycTier.IDENTITY,
+  [EKycDocumentType.ID_CARD_BACK]: EKycTier.IDENTITY,
+  [EKycDocumentType.PORTRAIT_WITH_ID]: EKycTier.IDENTITY,
+  [EKycDocumentType.BUSINESS_LICENSE]: EKycTier.BUSINESS,
+  [EKycDocumentType.TAX_CERTIFICATE]: EKycTier.BUSINESS,
+};
+
+export const KYC_TIER_LABEL: Record<EKycTier, string> = {
+  [EKycTier.IDENTITY]: 'identity',
+  [EKycTier.BUSINESS]: 'business',
+};
+
+/** Gửi / duyệt campaign cần đủ hai tầng. */
+export const BRAND_KYC_TIERS = [EKycTier.IDENTITY, EKycTier.BUSINESS] as const;
+
+export const KYC_TIER_MESSAGE = 'tier must be 1 (identity) or 2 (business)';
+
+/** CCCD 12 chữ số; mã số thuế 10 số hoặc 10-3 (chi nhánh). */
+export const ID_NUMBER_PATTERN = /^\d{12}$/;
+export const TAX_CODE_PATTERN = /^\d{10}(-\d{3})?$/;
+/** Chỉ ngày, không giờ: IsDateString nhận cả datetime làm hỏng phép cắt hạn KYC theo hạn CCCD. */
+export const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export const KYC_LIST_FIELDS = [
   'id',
   'accountId',
-  'role',
+  'tier',
   'status',
   'attemptNo',
   'priority',
@@ -54,6 +77,8 @@ export const KYC_LIST_FIELDS = [
   'reviewedBy',
   'rejectReason',
   'reviewNote',
+  'fullName',
+  'legalName',
   'createdAt',
   'updatedAt',
 ] as const;
