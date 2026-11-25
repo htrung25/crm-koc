@@ -7,8 +7,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { ERole } from '../../../common/enum/roles.enum';
-import { EKycRejectReason, EKycStatus } from '../../../common/enum/kyc.enum';
+import {
+  EKycRejectReason,
+  EKycStatus,
+  EKycTier,
+} from '../../../common/enum/kyc.enum';
 import { AuthEntity } from '../../auth/entities/auth.entity';
 
 @Entity('kyc_submissions')
@@ -24,9 +27,33 @@ export class KycSubmission {
   @JoinColumn({ name: 'account_id' })
   account: AuthEntity;
 
-  /** Chỉ brand hoặc creator — admin không nộp KYC. */
-  @Column({ type: 'varchar', length: 32 })
-  role: ERole.BRAND | ERole.CREATOR;
+  /** KYC theo account: tầng 1 cá nhân, tầng 2 doanh nghiệp. */
+  @Column({ type: 'smallint' })
+  tier: EKycTier;
+
+  // Dữ liệu admin đọc từ giấy tờ lúc duyệt (Mức 1). Tầng 1:
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  fullName: string | null;
+
+  /** HMAC-SHA256 số CCCD; không lưu số đầy đủ ở đâu. */
+  @Column({ type: 'char', length: 64, nullable: true, select: false })
+  idNumberHash?: string | null;
+
+  @Column({ type: 'char', length: 4, nullable: true })
+  idNumberLast4: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  idExpiresAt: string | null;
+
+  // Tầng 2:
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  legalName: string | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  taxCode: string | null;
 
   @Column({ type: 'smallint', default: EKycStatus.DRAFT })
   status: EKycStatus;

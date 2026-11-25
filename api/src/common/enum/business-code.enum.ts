@@ -34,6 +34,12 @@ export enum EBusinessCode {
   KYC_NOT_VERIFIED = 6002,
   KYC_MISSING_DOCUMENTS = 6003,
   KYC_UNSUPPORTED_FILE = 6004,
+  /** Số CCCD đã gắn với một account khác đang VERIFIED. */
+  KYC_ID_NUMBER_IN_USE = 6005,
+  /** Mã số thuế đã có ở account khác; admin phải xác nhận cho dùng chung. */
+  KYC_TAX_CODE_IN_USE = 6006,
+  /** Duyệt VERIFIED thiếu dữ liệu đọc từ giấy tờ của tầng tương ứng. */
+  KYC_REVIEW_DATA_REQUIRED = 6007,
 
   /* CAMPAIGN*/
   CAMPAIGN_VERSION_CONFLICT = 7000,
@@ -69,7 +75,7 @@ export enum EBusinessCode {
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
-  /** Chưa KYC VERIFIED (hoặc đã hết hạn) cho role đang dùng. */
+  /** Chưa KYC tầng cá nhân VERIFIED (hoặc đã hết hạn). */
   WITHDRAWAL_KYC_REQUIRED = 8001,
   /** amount nhỏ hơn withdrawal.min_amount. */
   WITHDRAWAL_AMOUNT_TOO_SMALL = 8002,
@@ -77,6 +83,8 @@ export enum EBusinessCode {
   WITHDRAWAL_AMOUNT_TOO_LARGE = 8003,
   /** Account đã có lệnh PENDING/PROCESSING: mỗi account tối đa 1 lệnh mở. */
   WITHDRAWAL_ALREADY_OPEN = 8004,
+  /** Tên chủ tài khoản ngân hàng không khớp họ tên KYC cá nhân hay tên pháp nhân. */
+  WITHDRAWAL_HOLDER_NAME_MISMATCH = 8005,
   /** Kênh nạp tiền chưa được cấu hình trên server. */
   DEPOSIT_METHOD_UNAVAILABLE = 8100,
   /** Ký quỹ campaign không đủ chi (nhiều hợp tác hơn số suất đã trả). */

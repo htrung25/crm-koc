@@ -9,8 +9,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHmac } from 'node:crypto';
+import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
@@ -18,6 +21,7 @@ import {
   EKycDocumentType,
   EKycRejectReason,
   EKycStatus,
+  EKycTier,
 } from '../../common/enum/kyc.enum';
 import { ERole } from '../../common/enum/roles.enum';
 import { PaginatedResult, paginate } from '../../common/util/pagination.util';
@@ -27,9 +31,10 @@ import { AuthEntity } from '../auth/entities/auth.entity';
 import { EmailQueueService } from '../../infra/email/email-queue.service';
 import { StorageQueueService } from '../../infra/storage/storage-queue.service';
 import {
-  ALLOWED_DOCUMENTS_BY_ROLE,
   ALL_KYC_STATUSES,
+  DOCUMENT_TIER,
   KYC_STATUS_LABEL,
+  KYC_TIER_LABEL,
   KYC_TRANSITIONS,
   OPEN_KYC_STATUSES,
   MAX_KYC_ATTEMPTS,
@@ -45,7 +50,7 @@ import {
   STORAGE_PREFIX_PENDING,
 } from './constants/kyc-storage.constants';
 import { KYC_LIST_FIELDS } from './constants/kyc.constants';
-import { KycListItem, KycRole } from './types/kyc.types';
+import { KycListItem, KycRole, KycVerifiedNames } from './types/kyc.types';
 import { KycDocument } from './entities/kyc-document.entity';
 import { KycDocumentView } from './entities/kyc-document-view.entity';
 import { KycSubmission } from './entities/kyc-submission.entity';
@@ -58,6 +63,7 @@ export class KycService {
   private readonly logger = new Logger(KycService.name);
   private readonly maxFileSize: number;
   private readonly validityDays: number;
+  private readonly idHashKey: string;
 
   constructor(
     @InjectRepository(KycSubmission)
@@ -80,15 +86,17 @@ export class KycService {
       configService.get('KYC_MAX_FILE_SIZE_BYTES', 10_485_760),
     );
     this.validityDays = Number(configService.get('KYC_VALIDITY_DAYS', 365));
+    // Đọc lúc dùng (hashIdNumber), không chặn boot: thiếu khoá chỉ hỏng việc duyệt tầng 1.
+    this.idHashKey = configService.get<string>('KYC_ID_HASH_KEY', '');
   }
 
   // ---------------------------------------------------------------- Customer
 
   async openSubmission(
     accountId: string,
-    role: KycRole,
+    tier: EKycTier,
   ): Promise<KycSubmission> {
-    const latest = await this.findLatest(accountId, role);
+    const latest = await this.findLatest(accountId, tier);
     const plan = this.planKycOpening(latest);
     if (plan.kind === 'reuse') {
       return plan.submission;
@@ -99,7 +107,7 @@ export class KycService {
       const created = await submissionRepo.save(
         submissionRepo.create({
           accountId,
-          role,
+          tier,
           status: EKycStatus.DRAFT,
           attemptNo: plan.attemptNo,
         }),
@@ -117,24 +125,17 @@ export class KycService {
     });
   }
 
-  /** Tải một tài liệu lên hồ sơ đang mở. Nộp đè thì thay file cũ. */
+  /** Tải một tài liệu lên hồ sơ đang mở của tầng chứa docType. Nộp đè thì thay file cũ. */
   async uploadDocument(
     accountId: string,
-    role: KycRole,
     docType: EKycDocumentType,
     buffer: Buffer,
     originalName: string | null,
   ): Promise<KycDocument> {
+    const tier = DOCUMENT_TIER[docType];
     const submission = this.requireEditableKyc(
-      await this.findLatest(accountId, role),
+      await this.findLatest(accountId, tier),
     );
-
-    if (!ALLOWED_DOCUMENTS_BY_ROLE[role].includes(docType)) {
-      throw new BadRequestException({
-        businessCode: EBusinessCode.KYC_UNSUPPORTED_FILE,
-        message: `document type ${EKycDocumentType[docType]} is not valid for ${role}`,
-      });
-    }
 
     // Mime THẬT đọc từ magic bytes, không tin đuôi tên lẫn Content-Type.
     const inspected = await inspectFile(
@@ -145,7 +146,7 @@ export class KycService {
 
     // Kiểm tra chống nộp lại đúng file vừa bị từ chối mà không chỉnh sửa
     const previousRejected = await this.submissionRepository.findOne({
-      where: { accountId, role, status: EKycStatus.REJECTED },
+      where: { accountId, tier, status: EKycStatus.REJECTED },
       order: { attemptNo: 'DESC', createdAt: 'DESC' },
     });
     if (previousRejected) {
@@ -203,16 +204,20 @@ export class KycService {
   }
 
   /** Chuyển hồ sơ sang PENDING. Thiếu giấy tờ bắt buộc thì không cho nộp. */
-  async submit(accountId: string, role: KycRole): Promise<KycSubmission> {
+  async submit(
+    accountId: string,
+    tier: EKycTier,
+    actor: KycRole,
+  ): Promise<KycSubmission> {
     const submission = this.requireEditableKyc(
-      await this.findLatest(accountId, role),
+      await this.findLatest(accountId, tier),
     );
 
     const documents = await this.documentRepository.findBy({
       submissionId: submission.id,
     });
     const owned = new Set(documents.map((doc) => doc.docType));
-    const missing = REQUIRED_DOCUMENTS[role].filter((type) => !owned.has(type));
+    const missing = REQUIRED_DOCUMENTS[tier].filter((type) => !owned.has(type));
     if (missing.length > 0) {
       throw new BadRequestException({
         businessCode: EBusinessCode.KYC_MISSING_DOCUMENTS,
@@ -223,31 +228,50 @@ export class KycService {
     }
 
     const saved = await this.submissionRepository.save(
-      this.submitKyc(submission, role),
+      this.submitKyc(submission, actor),
     );
     return this.withoutNotificationClaim(saved);
   }
 
-  async isVerified(accountId: string, role: KycRole): Promise<boolean> {
-    const latest = await this.findLatest(accountId, role);
-    // Quyền nghiệp vụ hết hiệu lực ngay tại expiresAt, không chờ job đổi status.
-    return (
-      latest?.status === EKycStatus.VERIFIED &&
-      latest.expiresAt != null &&
-      latest.expiresAt.getTime() > Date.now()
-    );
+  async isVerified(accountId: string, tier: EKycTier): Promise<boolean> {
+    return (await this.findValid(accountId, tier)) !== null;
   }
 
-  /** Hồ sơ mới nhất của người gọi, kèm số lượt còn lại. */
+  /** Nhãn các tầng trong `tiers` chưa VERIFIED hoặc đã hết hạn. */
+  async missingTiers(
+    accountId: string,
+    tiers: readonly EKycTier[],
+  ): Promise<string[]> {
+    const verified = await Promise.all(
+      tiers.map((tier) => this.isVerified(accountId, tier)),
+    );
+    return tiers
+      .filter((_, i) => !verified[i])
+      .map((tier) => KYC_TIER_LABEL[tier]);
+  }
+
+  /** Họ tên tầng 1 và tên pháp nhân tầng 2 còn hiệu lực (null nếu chưa có). */
+  async verifiedNames(accountId: string): Promise<KycVerifiedNames> {
+    const [identity, business] = await Promise.all([
+      this.findValid(accountId, EKycTier.IDENTITY),
+      this.findValid(accountId, EKycTier.BUSINESS),
+    ]);
+    return {
+      identity: identity?.fullName ?? null,
+      business: business?.legalName ?? null,
+    };
+  }
+
+  /** Hồ sơ mới nhất của người gọi ở một tầng, kèm số lượt còn lại. */
   async findMine(
     accountId: string,
-    role: KycRole,
+    tier: EKycTier,
   ): Promise<{
     submission: KycSubmission | null;
     documents: KycDocument[];
     attemptsLeft: number;
   }> {
-    const submission = await this.findLatest(accountId, role);
+    const submission = await this.findLatest(accountId, tier);
     if (!submission) {
       return {
         submission: null,
@@ -269,7 +293,6 @@ export class KycService {
   /** Người dùng xem/tải tài liệu trong hồ sơ của chính mình. */
   async getDocumentForUser(
     accountId: string,
-    role: KycRole,
     documentId: string,
   ): Promise<DocumentStreamPayload> {
     const document = await this.documentRepository.findOneBy({
@@ -282,7 +305,6 @@ export class KycService {
     const submission = await this.submissionRepository.findOneBy({
       id: document.submissionId,
       accountId,
-      role,
     });
     if (!submission) {
       throw new ForbiddenException('you do not have access to this document');
@@ -301,7 +323,7 @@ export class KycService {
       .createQueryBuilder('kyc')
       .select(KYC_LIST_FIELDS.map((field) => `kyc.${field}`));
 
-    applyEqualityFilters(qb, 'kyc', { status: query.status, role: query.role });
+    applyEqualityFilters(qb, 'kyc', { status: query.status, tier: query.tier });
 
     qb.orderBy('kyc.priority', 'DESC')
       .addOrderBy('kyc.submittedAt', 'ASC')
@@ -354,22 +376,45 @@ export class KycService {
     dto: ReviewKycDto,
     reviewerId: string,
   ): Promise<KycSubmission> {
-    const saved = await this.dataSource.transaction(async (manager) => {
-      const submissionRepo = manager.getRepository(KycSubmission);
-      const submission = await submissionRepo
-        .createQueryBuilder('kyc')
-        .setLock('pessimistic_write')
-        .where('kyc.id = :id', { id })
-        .getOne();
+    const saved = await this.dataSource
+      .transaction(async (manager) => {
+        const submissionRepo = manager.getRepository(KycSubmission);
+        const submission = await submissionRepo
+          .createQueryBuilder('kyc')
+          .setLock('pessimistic_write')
+          .where('kyc.id = :id', { id })
+          .getOne();
 
-      if (!submission) {
-        throw new NotFoundException('kyc submission not found');
-      }
+        if (!submission) {
+          throw new NotFoundException('kyc submission not found');
+        }
 
-      return submissionRepo.save(
-        this.reviewKyc(submission, dto, reviewerId, this.validityDays),
-      );
-    });
+        const reviewed = this.reviewKyc(
+          submission,
+          dto,
+          reviewerId,
+          this.validityDays,
+        );
+        if (
+          reviewed.status === EKycStatus.VERIFIED &&
+          reviewed.tier === EKycTier.BUSINESS &&
+          !dto.allowSharedTaxCode
+        ) {
+          await this.assertTaxCodeUnshared(submissionRepo, reviewed);
+        }
+        return submissionRepo.save(reviewed);
+      })
+      .catch((error: unknown) => {
+        if (
+          uniqueViolationOf(error) === 'UQ_kyc_submissions_verified_id_number'
+        ) {
+          throw new ConflictException({
+            businessCode: EBusinessCode.KYC_ID_NUMBER_IN_USE,
+            message: 'this ID number is already verified on another account',
+          });
+        }
+        throw error;
+      });
 
     try {
       await this.emailQueue.enqueueKycStatus(saved.id, saved.status);
@@ -435,7 +480,7 @@ export class KycService {
     }
 
     if (latest.status === EKycStatus.VERIFIED) {
-      throw new ConflictException('kyc is already verified for this role');
+      throw new ConflictException('kyc is already verified for this tier');
     }
 
     return {
@@ -505,10 +550,91 @@ export class KycService {
     if (next === EKycStatus.VERIFIED) {
       const expiresAt = new Date(occurredAt);
       expiresAt.setDate(expiresAt.getDate() + validityDays);
-      submission.expiresAt = expiresAt;
+      this.applyReviewData(submission, command, occurredAt);
+      // Hết hạn KYC không được muộn hơn hạn CCCD.
+      const idExpiry = submission.idExpiresAt
+        ? new Date(`${submission.idExpiresAt}T23:59:59.999Z`)
+        : null;
+      submission.expiresAt =
+        idExpiry && idExpiry < expiresAt ? idExpiry : expiresAt;
     }
 
     return submission;
+  }
+
+  /** Mức 1: ghi dữ liệu admin đọc từ giấy tờ. Thiếu trường của tầng → 400. */
+  private applyReviewData(
+    submission: KycSubmission,
+    command: KycReviewCommand,
+    occurredAt: Date,
+  ): void {
+    const required =
+      submission.tier === EKycTier.IDENTITY
+        ? (['fullName', 'idNumber', 'dateOfBirth', 'idExpiresAt'] as const)
+        : (['legalName', 'taxCode'] as const);
+    const missing = required.filter((field) => !command[field]?.trim());
+    if (missing.length) {
+      throw new BadRequestException({
+        businessCode: EBusinessCode.KYC_REVIEW_DATA_REQUIRED,
+        message: `verifying ${KYC_TIER_LABEL[submission.tier]} kyc requires: ${missing.join(', ')}`,
+      });
+    }
+
+    if (submission.tier === EKycTier.BUSINESS) {
+      submission.legalName = command.legalName!.trim();
+      submission.taxCode = command.taxCode!.trim();
+      return;
+    }
+
+    const today = occurredAt.toISOString().slice(0, 10);
+    if (command.dateOfBirth! >= today) {
+      throw new BadRequestException('dateOfBirth must be in the past');
+    }
+    if (command.idExpiresAt! <= today) {
+      throw new BadRequestException(
+        'ID card has expired; reject with expired_document instead',
+      );
+    }
+    submission.fullName = command.fullName!.trim();
+    submission.idNumberHash = this.hashIdNumber(command.idNumber!);
+    submission.idNumberLast4 = command.idNumber!.slice(-4);
+    submission.dateOfBirth = command.dateOfBirth!;
+    submission.idExpiresAt = command.idExpiresAt!;
+  }
+
+  /** HMAC có khoá: CCCD chỉ 12 chữ số, hash trần dò ngược được. */
+  private hashIdNumber(idNumber: string): string {
+    if (!this.idHashKey || this.idHashKey.length < 32) {
+      throw new ServiceUnavailableException(
+        'KYC_ID_HASH_KEY is not configured',
+      );
+    }
+    return createHmac('sha256', this.idHashKey).update(idNumber).digest('hex');
+  }
+
+  /** Mã số thuế dùng chung được, nhưng admin phải xác nhận bằng allowSharedTaxCode. */
+  private async assertTaxCodeUnshared(
+    submissionRepo: Repository<KycSubmission>,
+    submission: KycSubmission,
+  ): Promise<void> {
+    const others = await submissionRepo
+      .createQueryBuilder('kyc')
+      .select('DISTINCT kyc.accountId', 'accountId')
+      .where('kyc.tier = :tier', { tier: EKycTier.BUSINESS })
+      .andWhere('kyc.status = :verified', { verified: EKycStatus.VERIFIED })
+      .andWhere('kyc.taxCode = :taxCode', { taxCode: submission.taxCode })
+      .andWhere('kyc.accountId <> :accountId', {
+        accountId: submission.accountId,
+      })
+      .getRawMany<{ accountId: string }>();
+    if (others.length) {
+      throw new ConflictException({
+        businessCode: EBusinessCode.KYC_TAX_CODE_IN_USE,
+        message:
+          'tax code is already verified on other accounts; resend with allowSharedTaxCode to confirm',
+        accountIds: others.map((row) => row.accountId),
+      });
+    }
   }
 
   static assertKycTransition(
@@ -568,21 +694,38 @@ export class KycService {
 
   // -------------------------------------------------------------------- private
 
-  /** save() giữ cả field select:false vừa gán; không trả lease nội bộ ra API. */
+  /** save() giữ cả field select:false vừa gán; không trả lease nội bộ hay hash CCCD ra API. */
   private withoutNotificationClaim(submission: KycSubmission): KycSubmission {
-    const { notificationClaimToken, notificationClaimUntil, ...result } =
-      submission;
+    const {
+      notificationClaimToken,
+      notificationClaimUntil,
+      idNumberHash,
+      ...result
+    } = submission;
     return result;
   }
 
   private findLatest(
     accountId: string,
-    role: KycRole,
+    tier: EKycTier,
   ): Promise<KycSubmission | null> {
     return this.submissionRepository.findOne({
-      where: { accountId, role },
+      where: { accountId, tier },
       order: { attemptNo: 'DESC', createdAt: 'DESC' },
     });
+  }
+
+  /** Hồ sơ mới nhất nếu VERIFIED và còn hạn; hết hiệu lực ngay tại expiresAt. */
+  private async findValid(
+    accountId: string,
+    tier: EKycTier,
+  ): Promise<KycSubmission | null> {
+    const latest = await this.findLatest(accountId, tier);
+    return latest?.status === EKycStatus.VERIFIED &&
+      latest.expiresAt != null &&
+      latest.expiresAt.getTime() > Date.now()
+      ? latest
+      : null;
   }
 
   /** Copy song song các object sang khoá mới cho attempt tiếp theo. */

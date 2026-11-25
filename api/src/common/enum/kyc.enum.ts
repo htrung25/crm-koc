@@ -8,6 +8,11 @@ export enum EKycStatus {
   EXPIRED = 7,
 }
 
+export enum EKycTier {
+  IDENTITY = 1,
+  BUSINESS = 2,
+}
+
 export enum EKycRejectReason {
   BLURRY_IMAGE = 1,
   INFO_MISMATCH = 2,

@@ -15,6 +15,7 @@ import {
   ECampaignStatus,
 } from '../../common/enum/campaign.enum';
 import { ERole } from '../../common/enum/roles.enum';
+import { BRAND_KYC_TIERS } from '../kyc/constants/kyc.constants';
 import { KycService } from '../kyc/kyc.service';
 import { DepositService } from '../payment/deposit.service';
 import { EscrowService } from '../payment/escrow.service';
@@ -270,14 +271,20 @@ export class CampaignSubmitService {
     }
   }
 
+  // Gửi campaign cần cả KYC cá nhân (tầng 1) lẫn doanh nghiệp (tầng 2).
   private async assertBrandVerified(brandId: string): Promise<void> {
-    if (await this.kycService.isVerified(brandId, ERole.BRAND)) {
-      return;
+    const missingTiers = await this.kycService.missingTiers(
+      brandId,
+      BRAND_KYC_TIERS,
+    );
+    if (missingTiers.length) {
+      throw new ForbiddenException({
+        businessCode: EBusinessCode.CAMPAIGN_BRAND_NOT_VERIFIED,
+        message:
+          'identity and business KYC must be verified to submit campaigns',
+        missingTiers,
+      });
     }
-    throw new ForbiddenException({
-      businessCode: EBusinessCode.CAMPAIGN_BRAND_NOT_VERIFIED,
-      message: 'brand KYC is not verified yet, campaigns cannot be submitted',
-    });
   }
 
   private validationError(

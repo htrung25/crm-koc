@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Request,
   Res,
   UploadedFile,
@@ -35,7 +36,9 @@ import { Roles } from '../../security/roles.decorator';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import {
   KycDocumentDto,
+  KycMineResponseDto,
   KycSubmissionDto,
+  KycTierQueryDto,
   UploadKycDocumentDto,
 } from './dto/kyc.dto';
 import { KycService } from './kyc.service';
@@ -52,28 +55,35 @@ export class KycController {
 
   @Post()
   @ApiOperation({
-    summary: 'Open a KYC submission for your active role',
+    summary: 'Open a KYC submission for one tier of your account',
     description:
-      'Đã có hồ sơ đang mở thì trả lại chính nó — bấm hai lần không tạo hai ' +
-      'hồ sơ. Lần trước bị từ chối thì mở lượt kế tiếp và kế thừa tài liệu cũ.',
+      'KYC thuộc account, không theo vai trò: đổi brand ↔ creator vẫn giữ. ' +
+      'Tier 1 (cá nhân) cần để rút tiền và gửi campaign; tier 2 (doanh nghiệp) ' +
+      'cần để gửi campaign. Đã có hồ sơ đang mở thì trả lại chính nó. Lần ' +
+      'trước bị từ chối thì mở lượt kế tiếp và kế thừa tài liệu cũ.',
   })
   @ApiCreatedResponse({ type: KycSubmissionDto })
+  @ApiBadRequestResponse({ description: 'Malformed tier' })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
   @ApiForbiddenResponse({ description: 'KYC attempts exhausted' })
-  @ApiConflictResponse({ description: 'KYC is already verified for this role' })
-  async open(@Request() request: { user: AuthenticatedAccount }) {
-    return this.kycService.openSubmission(
-      request.user.id,
-      this.role(request.user),
-    );
+  @ApiConflictResponse({ description: 'KYC is already verified for this tier' })
+  async open(
+    @Request() request: { user: AuthenticatedAccount },
+    @Query() query: KycTierQueryDto,
+  ) {
+    return this.kycService.openSubmission(request.user.id, query.tier);
   }
 
   @Post('/me/documents')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload one document to your open submission' })
+  @ApiOperation({
+    summary: 'Upload one document to your open submission',
+    description:
+      'Tier is derived from docType: 3/4/5 go to identity (tier 1), 1/2 go to business (tier 2).',
+  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -86,7 +96,7 @@ export class KycController {
   })
   @ApiCreatedResponse({ type: KycDocumentDto })
   @ApiBadRequestResponse({
-    description: 'Unsupported file type, too large, or wrong doc type for role',
+    description: 'Unsupported file type, too large, or malformed docType',
   })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
@@ -103,7 +113,6 @@ export class KycController {
     }
     return this.kycService.uploadDocument(
       request.user.id,
-      this.role(request.user),
       dto.docType,
       file.buffer,
       file.originalname ?? null,
@@ -125,7 +134,6 @@ export class KycController {
   ) {
     const { document, streamResult } = await this.kycService.getDocumentForUser(
       request.user.id,
-      this.role(request.user),
       documentId,
     );
 
@@ -146,27 +154,43 @@ export class KycController {
   }
 
   @Post('/me/submit')
-  @ApiOperation({ summary: 'Send your submission to the review queue' })
+  @ApiOperation({
+    summary: 'Send your submission of one tier to the review queue',
+  })
   @ApiOkResponse({ type: KycSubmissionDto })
-  @ApiBadRequestResponse({ description: 'Missing required documents' })
+  @ApiBadRequestResponse({
+    description: 'Missing required documents, or malformed tier',
+  })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
   @ApiNotFoundResponse({ description: 'No open submission' })
-  async submit(@Request() request: { user: AuthenticatedAccount }) {
-    return this.kycService.submit(request.user.id, this.role(request.user));
+  async submit(
+    @Request() request: { user: AuthenticatedAccount },
+    @Query() query: KycTierQueryDto,
+  ) {
+    return this.kycService.submit(
+      request.user.id,
+      query.tier,
+      this.role(request.user),
+    );
   }
 
   @Get('/me')
   @ApiOperation({
-    summary: 'Your latest submission, its documents and attempts left',
+    summary:
+      'Your latest submission of one tier, its documents and attempts left',
   })
-  @ApiOkResponse({ type: KycSubmissionDto })
+  @ApiOkResponse({ type: KycMineResponseDto })
+  @ApiBadRequestResponse({ description: 'Malformed tier' })
   @ApiUnauthorizedResponse({
     description: 'Token is missing, invalid or expired',
   })
-  async findMine(@Request() request: { user: AuthenticatedAccount }) {
-    return this.kycService.findMine(request.user.id, this.role(request.user));
+  async findMine(
+    @Request() request: { user: AuthenticatedAccount },
+    @Query() query: KycTierQueryDto,
+  ) {
+    return this.kycService.findMine(request.user.id, query.tier);
   }
 
   private role(user: AuthenticatedAccount): KycRole {
