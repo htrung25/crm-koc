@@ -26,8 +26,16 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import {
+  KYC_OPEN_THROTTLE_LIMIT,
+  KYC_SUBMIT_THROTTLE_LIMIT,
+  KYC_THROTTLE_TTL_MS,
+  KYC_UPLOAD_THROTTLE_LIMIT,
+} from './constants/kyc.constants';
 import type { Response } from 'express';
 import { ERole } from '../../common/enum/roles.enum';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
@@ -69,6 +77,12 @@ export class KycController {
   })
   @ApiForbiddenResponse({ description: 'KYC attempts exhausted' })
   @ApiConflictResponse({ description: 'KYC is already verified for this tier' })
+  @ApiTooManyRequestsResponse({
+    description: `More than ${KYC_OPEN_THROTTLE_LIMIT} requests per minute`,
+  })
+  @Throttle({
+    default: { limit: KYC_OPEN_THROTTLE_LIMIT, ttl: KYC_THROTTLE_TTL_MS },
+  })
   async open(
     @Request() request: { user: AuthenticatedAccount },
     @Query() query: KycTierQueryDto,
@@ -103,6 +117,12 @@ export class KycController {
   })
   @ApiNotFoundResponse({ description: 'No open submission' })
   @ApiConflictResponse({ description: 'Submission is under review' })
+  @ApiTooManyRequestsResponse({
+    description: `More than ${KYC_UPLOAD_THROTTLE_LIMIT} uploads per minute`,
+  })
+  @Throttle({
+    default: { limit: KYC_UPLOAD_THROTTLE_LIMIT, ttl: KYC_THROTTLE_TTL_MS },
+  })
   async uploadDocument(
     @Request() request: { user: AuthenticatedAccount },
     @UploadedFile() file: Express.Multer.File | undefined,
@@ -165,6 +185,12 @@ export class KycController {
     description: 'Token is missing, invalid or expired',
   })
   @ApiNotFoundResponse({ description: 'No open submission' })
+  @ApiTooManyRequestsResponse({
+    description: `More than ${KYC_SUBMIT_THROTTLE_LIMIT} requests per minute`,
+  })
+  @Throttle({
+    default: { limit: KYC_SUBMIT_THROTTLE_LIMIT, ttl: KYC_THROTTLE_TTL_MS },
+  })
   async submit(
     @Request() request: { user: AuthenticatedAccount },
     @Query() query: KycTierQueryDto,

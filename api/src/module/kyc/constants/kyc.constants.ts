@@ -54,6 +54,12 @@ export const KYC_TIER_LABEL: Record<EKycTier, string> = {
   [EKycTier.BUSINESS]: 'business',
 };
 
+/** Giới hạn tần suất theo account (mặc định app: 100/phút). Upload nặng nhất: file tới 10 MB. */
+export const KYC_THROTTLE_TTL_MS = 60_000;
+export const KYC_OPEN_THROTTLE_LIMIT = 10;
+export const KYC_UPLOAD_THROTTLE_LIMIT = 20;
+export const KYC_SUBMIT_THROTTLE_LIMIT = 10;
+
 /** Gửi / duyệt campaign cần đủ hai tầng. */
 export const BRAND_KYC_TIERS = [EKycTier.IDENTITY, EKycTier.BUSINESS] as const;
 
