@@ -96,33 +96,63 @@ export class KycService {
     accountId: string,
     tier: EKycTier,
   ): Promise<KycSubmission> {
-    const latest = await this.findLatest(accountId, tier);
-    const plan = this.planKycOpening(latest);
-    if (plan.kind === 'reuse') {
-      return plan.submission;
+    const first = this.planKycOpening(await this.findLatest(accountId, tier));
+    if (first.kind === 'reuse') {
+      return first.submission;
     }
 
-    return this.dataSource.transaction(async (manager) => {
-      const submissionRepo = manager.getRepository(KycSubmission);
-      const created = await submissionRepo.save(
-        submissionRepo.create({
-          accountId,
-          tier,
-          status: EKycStatus.DRAFT,
-          attemptNo: plan.attemptNo,
-        }),
-      );
-
-      if (plan.carryOverFromSubmissionId) {
-        await this.carryOverDocuments(
-          plan.carryOverFromSubmissionId,
-          created.id,
-          manager,
+    const { sources, keys } = await this.reserveCarryOver(
+      first.carryOverFromSubmissionId,
+    );
+    let linked = false;
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const submissionRepo = manager.getRepository(KycSubmission);
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [`kyc-open:${accountId}:${tier}`],
         );
+        const plan = this.planKycOpening(
+          await this.findLatest(accountId, tier, submissionRepo),
+        );
+        if (plan.kind === 'reuse') {
+          return plan.submission;
+        }
+        if (
+          plan.carryOverFromSubmissionId !== first.carryOverFromSubmissionId
+        ) {
+          throw new ConflictException('kyc submission changed, try again');
+        }
+        const created = await submissionRepo.save(
+          submissionRepo.create({
+            accountId,
+            tier,
+            status: EKycStatus.DRAFT,
+            attemptNo: plan.attemptNo,
+          }),
+        );
+        await this.carryOverDocuments(sources, keys, created.id, manager);
+        linked = true;
+        return created;
+      });
+    } catch (error) {
+      // Lớp an toàn cuối nếu khoá bị bỏ qua: trả hồ sơ đang mở thay vì 500.
+      if (uniqueViolationOf(error) !== 'UQ_kyc_submissions_open_per_tier') {
+        throw error;
       }
-
-      return created;
-    });
+      const open = await this.findLatest(accountId, tier);
+      if (!open || !OPEN_KYC_STATUSES.includes(open.status)) throw error;
+      return open;
+    } finally {
+      // Key không được gắn vào hồ sơ nào (thua khoá, lỗi): đánh dấu bỏ để sweep dọn ngay.
+      if (!linked) {
+        for (const key of keys) {
+          await this.ledger
+            .markGarbage(key)
+            .catch(() => undefined /* còn PENDING, sweep dọn sau grace */);
+        }
+      }
+    }
   }
 
   /** Tải một tài liệu lên hồ sơ đang mở của tầng chứa docType. Nộp đè thì thay file cũ. */
@@ -708,8 +738,9 @@ export class KycService {
   private findLatest(
     accountId: string,
     tier: EKycTier,
+    repo: Repository<KycSubmission> = this.submissionRepository,
   ): Promise<KycSubmission | null> {
-    return this.submissionRepository.findOne({
+    return repo.findOne({
       where: { accountId, tier },
       order: { attemptNo: 'DESC', createdAt: 'DESC' },
     });
@@ -728,49 +759,50 @@ export class KycService {
       : null;
   }
 
-  /** Copy song song các object sang khoá mới cho attempt tiếp theo. */
-  private async carryOverDocuments(
-    fromSubmissionId: string,
-    toSubmissionId: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const previous = await this.documentRepository.findBy({
-      submissionId: fromSubmissionId,
-    });
+  // Giấy tờ còn hiệu lực của lượt trước và key mới đã ghi ledger PENDING.
+  private async reserveCarryOver(
+    fromSubmissionId: string | null,
+  ): Promise<{ sources: KycDocument[]; keys: string[] }> {
+    if (!fromSubmissionId) return { sources: [], keys: [] };
+    const sources = (
+      await this.documentRepository.findBy({ submissionId: fromSubmissionId })
+    ).filter((doc) => !doc.deletedAt);
+    const keys = sources.map(() =>
+      this.storage.generateKey(STORAGE_PREFIX_PENDING),
+    );
+    for (const key of keys) {
+      await this.ledger.markPending(key);
+    }
+    return { sources, keys };
+  }
 
-    const activeDocs = previous.filter((doc) => !doc.deletedAt);
-    const copiedDocs = await Promise.all(
-      activeDocs.map(async (doc) => {
-        const newKey = this.storage.generateKey(STORAGE_PREFIX_PENDING);
-        // Ghi ledger TRƯỚC khi copy: object tồn tại mà không ai biết thì
-        // sweep không bao giờ dọn được.
-        await this.ledger.markPending(newKey, manager);
-        await this.storage.copy(doc.storageKey, newKey);
-        return this.documentRepository.create({
+  // Copy vào các key đã giữ chỗ; chỉ dùng connection của transaction đang chạy.
+  private async carryOverDocuments(
+    sources: KycDocument[],
+    keys: string[],
+    toSubmissionId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (!sources.length) return;
+    await Promise.all(
+      sources.map((doc, i) => this.storage.copy(doc.storageKey, keys[i])),
+    );
+    await manager.getRepository(KycDocument).save(
+      sources.map((doc, i) =>
+        this.documentRepository.create({
           submissionId: toSubmissionId,
           docType: doc.docType,
-          storageKey: newKey,
+          storageKey: keys[i],
           originalName: doc.originalName,
           mimeType: doc.mimeType,
           sizeBytes: doc.sizeBytes,
           checksum: doc.checksum,
-        });
-      }),
+        }),
+      ),
     );
-
-    if (copiedDocs.length > 0) {
-      const saveDocs = async (mgr: EntityManager) => {
-        await mgr.getRepository(KycDocument).save(copiedDocs);
-        for (const doc of copiedDocs) {
-          await this.ledger.markLinked(doc.storageKey, mgr);
-        }
-      };
-
-      if (manager) {
-        await saveDocs(manager);
-      } else {
-        await this.dataSource.transaction(saveDocs);
-      }
+    // linkPending: sweep đã nhận object quá hạn thì không được hồi sinh nó.
+    for (const key of keys) {
+      await this.ledger.linkPending(key, manager);
     }
   }
 }
