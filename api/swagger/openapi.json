@@ -3918,6 +3918,9 @@
           },
           "409": {
             "description": "KYC is already verified for this tier"
+          },
+          "429": {
+            "description": "More than 10 requests per minute"
           }
         },
         "security": [
@@ -3982,6 +3985,9 @@
           },
           "409": {
             "description": "Submission is under review"
+          },
+          "429": {
+            "description": "More than 20 uploads per minute"
           }
         },
         "security": [
@@ -4066,6 +4072,9 @@
           },
           "404": {
             "description": "No open submission"
+          },
+          "429": {
+            "description": "More than 10 requests per minute"
           }
         },
         "security": [

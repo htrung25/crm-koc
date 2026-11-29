@@ -81,6 +81,7 @@ import { CampaignApplication } from '../../module/collaboration/entities/campaig
             synchronize: false,
             logging: ['error', 'schema'],
             namingStrategy: new SnakeNamingStrategy(),
+            extra: { connectionTimeoutMillis: 10_000 },
           };
         }
 
@@ -134,6 +135,8 @@ import { CampaignApplication } from '../../module/collaboration/entities/campaig
           logging: ['error', 'schema'],
           namingStrategy: new SnakeNamingStrategy(),
           ssl: sslEnabled ? { rejectUnauthorized: false } : false,
+          // Pool cạn thì request lỗi sau 10s thay vì treo vô hạn.
+          extra: { connectionTimeoutMillis: 10_000 },
         };
       },
       // Bọc DataSource lại để typeorm-transactional lái được mọi repository
