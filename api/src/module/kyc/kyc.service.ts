@@ -34,6 +34,7 @@ import {
   ALL_KYC_STATUSES,
   DOCUMENT_TIER,
   KYC_STATUS_LABEL,
+  KYC_STATUSES_EXPIRED_ON_ACCOUNT_DELETION,
   KYC_TIER_LABEL,
   KYC_TRANSITIONS,
   OPEN_KYC_STATUSES,
@@ -261,6 +262,27 @@ export class KycService {
       this.submitKyc(submission, actor),
     );
     return this.withoutNotificationClaim(saved);
+  }
+
+  /**
+   * Gọi trong transaction xoá account. notified_at = now(): không gửi email
+   * "hết hạn" tới địa chỉ đã xoá.
+   */
+  async expireForDeletedAccount(accountId: string): Promise<void> {
+    await this.submissionRepository
+      .createQueryBuilder()
+      .update(KycSubmission)
+      .set({
+        status: EKycStatus.EXPIRED,
+        notifiedAt: () => 'now()',
+        notificationClaimToken: null,
+        notificationClaimUntil: null,
+      })
+      .where('account_id = :accountId AND status IN (:...statuses)', {
+        accountId,
+        statuses: KYC_STATUSES_EXPIRED_ON_ACCOUNT_DELETION,
+      })
+      .execute();
   }
 
   async isVerified(accountId: string, tier: EKycTier): Promise<boolean> {

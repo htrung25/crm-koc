@@ -25,6 +25,7 @@ import {
   DELETION_BLOCKING_COLLABORATION_STATUSES,
   DELETION_BLOCKING_WITHDRAWAL_STATUSES,
 } from './constants/account-deletion.constants';
+import { KycService } from '../kyc/kyc.service';
 
 type DeletableRole = ERole.BRAND | ERole.CREATOR;
 
@@ -50,6 +51,7 @@ export class AccountDeletionService {
     private readonly applicationRepository: Repository<CampaignApplication>,
     private readonly sessionService: SessionService,
     private readonly accountCache: AccountCacheService,
+    private readonly kycService: KycService,
   ) {}
 
   async softDelete(
@@ -57,7 +59,7 @@ export class AccountDeletionService {
     role: DeletableRole,
     reason: string,
   ): Promise<void> {
-    await this.anonymize(accountId, role, reason);
+    await this.anonymize(accountId, reason);
     // Sau commit: xoá cache sớm hơn thì request khác có thể nạp lại bản cũ.
     await this.sessionService.deleteAllByAccount(accountId);
     await this.accountCache.invalidate(accountId);
@@ -65,16 +67,14 @@ export class AccountDeletionService {
   }
 
   @Transactional()
-  private async anonymize(
-    accountId: string,
-    role: DeletableRole,
-    reason: string,
-  ): Promise<void> {
+  private async anonymize(accountId: string, reason: string): Promise<void> {
+    // Tìm theo id, không theo vai trò đang dùng: account đổi được brand ↔ creator
+    // mà id giữ nguyên, xoá từ danh sách nào cũng phải xoá được.
     const account = await this.authRepository.findOne({
-      where: { id: accountId, accountRole: role },
+      where: { id: accountId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!account) {
+    if (!account || account.accountRole === ERole.ADMIN) {
       throw new NotFoundException('account not found');
     }
     if (account.status === EAccountStatus.DELETED) {
@@ -100,26 +100,25 @@ export class AccountDeletionService {
       [accountId],
     );
 
-    if (role === ERole.BRAND) {
-      await this.brandRepository.update(
-        { accountId },
-        {
-          email,
-          brandName: null,
-          companyName: null,
-          taxCode: null,
-          phone: null,
-          website: null,
-          industry: null,
-          logoUrl: null,
-          description: null,
-          address: null,
-          contactName: null,
-          contactPhone: null,
-        },
-      );
-      return;
-    }
+    // Ẩn danh MỌI profile của account, không chỉ vai trò đang xoá; profile
+    // không tồn tại thì update 0 dòng.
+    await this.brandRepository.update(
+      { accountId },
+      {
+        email,
+        brandName: null,
+        companyName: null,
+        taxCode: null,
+        phone: null,
+        website: null,
+        industry: null,
+        logoUrl: null,
+        description: null,
+        address: null,
+        contactName: null,
+        contactPhone: null,
+      },
+    );
 
     await this.creatorRepository.update(
       { accountId },
@@ -142,6 +141,8 @@ export class AccountDeletionService {
       { creatorId: accountId, status: ECampaignApplicationStatus.PENDING },
       { status: ECampaignApplicationStatus.WITHDRAWN, decidedAt: new Date() },
     );
+    // Cùng transaction (repository của KycService cũng do typeorm-transactional lái).
+    await this.kycService.expireForDeletedAccount(accountId);
   }
 
   private async assertDeletable(accountId: string): Promise<void> {
