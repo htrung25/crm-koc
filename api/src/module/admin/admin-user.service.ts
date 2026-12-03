@@ -8,7 +8,6 @@ import {
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Transactional } from 'typeorm-transactional';
@@ -91,17 +90,7 @@ export class AdminService {
     id: string,
     dto: UpdateAdminUserDto,
   ): Promise<AuthenticatedAccount> {
-    const account = await this.authRepository.findOneBy({ id });
-    if (!account) {
-      throw new NotFoundException('account not found');
-    }
-    // Dữ liệu cá nhân đã bị xoá: mở lại chỉ tạo ra một account ma.
-    if (account.status === EAccountStatus.DELETED) {
-      throw new ConflictException(
-        'account was deleted and cannot change status',
-      );
-    }
-
+    const account = await this.requireAdmin(id);
     const next = assertNumericEnum(EAccountStatus, dto.status, 'status');
     if (next !== EAccountStatus.ACTIVE) {
       await this.assertAdminAccessKept(callerId, id);
@@ -207,6 +196,7 @@ export class AdminService {
       resourceId: id,
       metadata: { ...dto },
     });
+    await this.revokeAccess(account.id, account.status);
     return result;
   }
 
@@ -314,7 +304,6 @@ export class AdminService {
       throw error;
     }
 
-    await this.revokeAccess(account.id, account.status);
     return saved;
   }
 

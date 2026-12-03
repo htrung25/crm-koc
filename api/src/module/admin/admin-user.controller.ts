@@ -154,6 +154,7 @@ export class AdminController {
   @ApiForbiddenResponse({
     description: 'Requires super admin role, or IP not whitelisted',
   })
+  @ApiBadRequestResponse({ description: 'Account exists but is not an admin' })
   @ApiNotFoundResponse({ description: 'Account not found' })
   @ApiUnprocessableEntityResponse({
     description:
