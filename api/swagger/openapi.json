@@ -1596,6 +1596,9 @@
               }
             }
           },
+          "400": {
+            "description": "Account exists but is not an admin"
+          },
           "401": {
             "description": "Token is missing, invalid or expired"
           },
