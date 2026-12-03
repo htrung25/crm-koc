@@ -21,10 +21,9 @@ async function bootstrap() {
   // ngang job và toàn bộ graceful drain là số không.
   app.enableShutdownHooks();
 
-  // Nghe đúng PORT như container api: khác container thì khác network
-  // namespace, không đụng nhau, và HEALTHCHECK nướng trong image (probe
-  // PORT || 3000) chạy đúng cho cả hai.
-  const port = app.get(ConfigService).get<number>('PORT', 3000);
+  // Cổng riêng để chạy cạnh API trên cùng máy. Container worker đặt PORT
+  // trùng giá trị này vì HEALTHCHECK của image probe theo PORT.
+  const port = app.get(ConfigService).get<number>('WORKER_PORT', 3031);
   await app.listen(port, '0.0.0.0');
 }
 void bootstrap();
