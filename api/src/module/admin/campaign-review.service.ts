@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -44,8 +45,14 @@ import { CampaignAsset } from '../brand/entities/campaign-asset.entity';
 import { CampaignReviewSubmission } from '../brand/entities/campaign-review-submission.entity';
 import {
   CampaignIssue,
+  CampaignSnapshot,
   CampaignValidationInput,
 } from '../brand/types/campaign.types';
+import {
+  CampaignReviewDetailResponseDto,
+  CampaignReviewDiffItemDto,
+} from './dto/campaign-review-detail.dto';
+import { CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS } from './constants/campaign-review.constants';
 
 @Injectable()
 export class CampaignReviewService {
@@ -98,6 +105,114 @@ export class CampaignReviewService {
       .orderBy('submission.submittedAt', ESortOrder.ASC)
       .addOrderBy('submission.id', ESortOrder.ASC);
     return paginate(qb, filters);
+  }
+
+  async findOne(
+    submissionId: string,
+  ): Promise<CampaignReviewDetailResponseDto> {
+    const submission = await this.submissions.findOneBy({ id: submissionId });
+    if (!submission)
+      throw new NotFoundException('campaign review does not exist');
+    const campaign = await this.campaigns.findOneOrFail({
+      where: { id: submission.campaignId },
+      relations: { brand: true },
+    });
+
+    const content = this.hydrate(submission, campaign);
+    // Cùng nguồn với approve: danh sách lỗi ở đây trùng lỗi approve sẽ trả.
+    const config = await this.configuration.getByGroupFromDatabase(
+      CAMPAIGN_CONFIG_GROUP,
+    );
+    const category = content.campaign.categoryId
+      ? await this.categories.findOneBy({ id: content.campaign.categoryId })
+      : null;
+    const { errors } = await this.campaignService.validateCampaign(
+      { ...content, config, category },
+      'approve',
+    );
+    const automatedChecks = [
+      ...(await this.preconditionIssues(campaign.brandId, content.campaign)),
+      ...errors,
+    ];
+
+    const compensationType = content.campaign.compensationType;
+    const floor = compensationType
+      ? await this.campaignService.resolveCashFloor(config, {
+          compensationType,
+        })
+      : null;
+    const applied = submission.appliedPolicy;
+    const latest = await this.submissions.findOne({
+      where: { campaignId: campaign.id },
+      order: { revisionNumber: 'DESC' },
+      select: { id: true },
+    });
+
+    return {
+      submission: {
+        id: submission.id,
+        revisionNumber: submission.revisionNumber,
+        campaignVersion: submission.campaignVersion,
+        status: submission.status,
+        submittedAt: submission.submittedAt,
+        submittedBy: submission.submittedBy,
+        decision: submission.decision,
+        decidedBy: submission.decidedBy,
+        decidedAt: submission.decidedAt,
+        reasonCode: submission.reasonCode,
+      },
+      campaign: {
+        id: campaign.id,
+        code: campaign.code,
+        status: campaign.status,
+        brandName: campaign.brand?.brandName ?? null,
+      },
+      snapshot: submission.snapshot as unknown as Record<string, unknown>,
+      policy: {
+        capturedAt: applied.capturedAt,
+        cashFloor: this.compare(
+          applied.cashFloor.value,
+          floor?.value.toString() ?? null,
+        ),
+        cashFloorSourceKey: this.compare(
+          applied.cashFloor.sourceKey,
+          floor?.sourceKey ?? null,
+        ),
+        categoryPolicy: this.compare(
+          applied.category.policy,
+          category?.policy ?? null,
+        ),
+      },
+      automatedChecks,
+      manualChecks:
+        category?.policy === ECategoryPolicy.RESTRICTED
+          ? ['restrictedCategoryReviewed']
+          : [],
+      isLatestRevision: latest?.id === submission.id,
+    };
+  }
+
+  /** null = không có bản trước để so (revision 1), controller trả 204. */
+  async diff(
+    submissionId: string,
+    against?: number,
+  ): Promise<CampaignReviewDiffItemDto[] | null> {
+    const submission = await this.submissions.findOneBy({ id: submissionId });
+    if (!submission)
+      throw new NotFoundException('campaign review does not exist');
+    if (against !== undefined && against >= submission.revisionNumber)
+      throw new BadRequestException(
+        `against must be lower than revision ${submission.revisionNumber}`,
+      );
+    const target = against ?? submission.revisionNumber - 1;
+    if (target < 1) return null;
+    const other = await this.submissions.findOneBy({
+      campaignId: submission.campaignId,
+      revisionNumber: target,
+    });
+    if (!other)
+      throw new NotFoundException(`revision ${target} does not exist`);
+    return this.diffSnapshots(other.snapshot, submission.snapshot);
   }
 
   @Transactional()
@@ -231,6 +346,92 @@ export class CampaignReviewService {
       version: updated.version,
       approvedAt: now,
     };
+  }
+
+  private async preconditionIssues(
+    brandId: string,
+    campaign: Campaign,
+  ): Promise<CampaignIssue[]> {
+    const issues: CampaignIssue[] = [];
+    const missingTiers = await this.kyc.missingTiers(brandId, BRAND_KYC_TIERS);
+    if (missingTiers.length) {
+      issues.push({
+        code: EBusinessCode[EBusinessCode.CAMPAIGN_BRAND_NOT_VERIFIED],
+        fieldPath: 'brand',
+        message:
+          'brand identity or business KYC is not verified or has expired',
+        metadata: { missingTiers },
+      });
+    }
+    const budget = campaign.cashBudget;
+    if (budget && BigInt(budget) > 0n) {
+      const shortfall = await this.escrow.shortfall(brandId, budget);
+      if (shortfall > 0n) {
+        issues.push({
+          code: EBusinessCode[EBusinessCode.CAMPAIGN_INSUFFICIENT_BALANCE],
+          fieldPath: 'cashBudget',
+          message: `brand wallet needs ${shortfall} more to cover the budget`,
+          metadata: { required: budget, shortfall: shortfall.toString() },
+        });
+      }
+    }
+    return issues;
+  }
+
+  private compare(atSubmission: string | null, current: string | null) {
+    return { atSubmission, current, changed: atSubmission !== current };
+  }
+
+  private diffSnapshots(
+    before: CampaignSnapshot,
+    after: CampaignSnapshot,
+  ): CampaignReviewDiffItemDto[] {
+    const changes = this.diffFields('', before.campaign, after.campaign, []);
+    type Row = Record<string, unknown>;
+    const groups: [string, Row[], Row[]][] = [
+      ['deliverables', before.deliverables, after.deliverables],
+      ['assets', before.assets, after.assets],
+    ];
+    for (const [name, oldRows, newRows] of groups) {
+      // Một bên thiếu deliverableId (snapshot cũ) thì cả hai ghép theo position.
+      const byId = [...oldRows, ...newRows].every((row) => row.deliverableId);
+      const key = (row: Row) =>
+        JSON.stringify(
+          byId ? row.deliverableId : (row.storageKey ?? row.position),
+        );
+      const oldByKey = new Map(
+        oldRows.map((row, i) => [key(row), { row, i }] as const),
+      );
+      newRows.forEach((row, i) => {
+        const old = oldByKey.get(key(row));
+        oldByKey.delete(key(row));
+        if (old) this.diffFields(`${name}[${i}].`, old.row, row, changes);
+        else changes.push({ path: `${name}[${i}]`, before: null, after: row });
+      });
+      for (const { row, i } of oldByKey.values()) {
+        changes.push({ path: `${name}[${i}]`, before: row, after: null });
+      }
+    }
+    return changes;
+  }
+
+  private diffFields(
+    prefix: string,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    changes: CampaignReviewDiffItemDto[],
+  ): CampaignReviewDiffItemDto[] {
+    for (const field of new Set([
+      ...Object.keys(before),
+      ...Object.keys(after),
+    ])) {
+      if (CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS.includes(field)) continue;
+      const [a, b] = [before[field] ?? null, after[field] ?? null];
+      if (JSON.stringify(a) !== JSON.stringify(b)) {
+        changes.push({ path: `${prefix}${field}`, before: a, after: b });
+      }
+    }
+    return changes;
   }
 
   private conflict(message: string, campaign: Campaign): ConflictException {

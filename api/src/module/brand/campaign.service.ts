@@ -15,6 +15,7 @@ import { Transactional } from 'typeorm-transactional';
 import { v7 as uuidv7 } from 'uuid';
 import type { RedisClientType } from 'redis';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
+import { definedOnly } from '../../common/util/object.util';
 import {
   ECampaignAction,
   ECampaignActorType,
@@ -901,7 +902,9 @@ export class CampaignService {
     dto: UpdateCampaignDto,
   ): Promise<Partial<Campaign>> {
     const { cashUnitPrice, minCashUnitPrice, maxCashUnitPrice, ...rest } = dto;
-    const patch: Record<string, unknown> = { ...rest };
+    // DTO có sẵn mọi field = undefined (target ES2023): không lọc thì
+    // { ...current, ...patch } đè giá trị thật và cash_budget bị tính thành null.
+    const patch: Record<string, unknown> = definedOnly(rest);
 
     for (const [key, value] of Object.entries({
       cashUnitPrice,
