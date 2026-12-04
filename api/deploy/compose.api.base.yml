@@ -58,6 +58,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: '6379'
       RUN_MIGRATIONS: 'false'
+      # Worker nghe WORKER_PORT (mặc định 3031); HEALTHCHECK của image và
+      # ready() trong remote-deploy.sh probe theo PORT nên phải trùng.
+      WORKER_PORT: '3031'
+      PORT: '3031'
     # 10s mặc định cắt ngang job đang chạy. BullExplorer.onApplicationShutdown()
     # gọi worker.close() để chờ job xong — cho nó đủ thời gian.
     stop_grace_period: 60s
