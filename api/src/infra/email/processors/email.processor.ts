@@ -3,7 +3,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 import { Raw, Repository } from 'typeorm';
 import { EmailService } from '../email.service';
 import { EKycRejectReason } from '../../../common/enum/kyc.enum';
@@ -14,6 +14,7 @@ import {
 } from '../../../module/kyc/constants/kyc.constants';
 import { KycSubmission } from '../../../module/kyc/entities/kyc-submission.entity';
 import { OtpService } from '../../../security/otp.service';
+import { SystemConfigurationService } from '../../../module/system-configuration/system-configuration.service';
 import {
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
@@ -34,6 +35,8 @@ import { BLOCKED_ACCOUNT_STATUSES } from '../../../common/constants/account.cons
 const EMAIL_PROCESSOR_CONCURRENCY = 5;
 // Dài hơn timeout SendGrid 10s; mọi ghi hoàn tất/nhả lease đều ràng token.
 const KYC_NOTIFICATION_LEASE_SECONDS = 60;
+// Email hệ thống đang tắt: hoãn job, cứ chừng này lại kiểm lại công tắc.
+const EMAIL_PAUSED_RECHECK_MS = 5 * 60_000;
 
 @Processor(QUEUE_EMAIL, { concurrency: EMAIL_PROCESSOR_CONCURRENCY })
 export class EmailProcessor extends WorkerHost {
@@ -50,12 +53,21 @@ export class EmailProcessor extends WorkerHost {
     private readonly otpService: OtpService,
     @InjectRepository(Withdrawal)
     private readonly withdrawalRepository: Repository<Withdrawal>,
+    private readonly systemConfig: SystemConfigurationService,
   ) {
     super();
     this.otpTtlSeconds = Number(configService.get('OTP_TTL_SECONDS', 300));
   }
 
-  async process(job: Job): Promise<void> {
+  async process(job: Job, token?: string): Promise<void> {
+    // OTP luôn gửi. KYC bỏ qua trước khi claim: reconcile gửi bù vì notifiedAt
+    // còn null. Mail khác không có reconcile nên hoãn job, không tốn attempt.
+    if (job.name !== JOB_SEND_OTP && !(await this.systemEmailsActive())) {
+      if (job.name === JOB_SEND_KYC_STATUS) return;
+      await job.moveToDelayed(Date.now() + EMAIL_PAUSED_RECHECK_MS, token);
+      throw new DelayedError();
+    }
+
     switch (job.name) {
       case JOB_SEND_OTP:
         return this.sendOtp(job);
@@ -67,6 +79,19 @@ export class EmailProcessor extends WorkerHost {
         return this.sendWithdrawalOverdue(job);
       default:
         this.logger.warn(`unrecognized email job: ${job.name}`);
+    }
+  }
+
+  // Đọc lỗi thì coi như bật: tắt email là thao tác chủ động, hiếm.
+  private async systemEmailsActive(): Promise<boolean> {
+    try {
+      const toggles = await this.systemConfig.getEnvironmentToggles();
+      return toggles.ENV_SYSTEM_EMAILS_ACTIVE !== false;
+    } catch (error) {
+      this.logger.error(
+        `cannot read ENV_SYSTEM_EMAILS_ACTIVE: ${(error as Error).message}`,
+      );
+      return true;
     }
   }
 
@@ -150,7 +175,7 @@ export class EmailProcessor extends WorkerHost {
         throw new Error(`KYC submission ${submissionId} has no email address`);
       }
 
-      const sent = await this.emailService.sendKycStatusNotification({
+      await this.emailService.sendKycStatusNotification({
         to: email,
         displayName: submission.account.name || 'Valued User',
         status: KYC_STATUS_LABEL[status],
@@ -160,28 +185,26 @@ export class EmailProcessor extends WorkerHost {
           : null,
         reviewNote: submission.reviewNote,
       });
-      if (sent) {
-        const completed = await this.submissionRepository
-          .createQueryBuilder()
-          .update(KycSubmission)
-          .set({
-            notifiedAt: () => 'CURRENT_TIMESTAMP',
-            notificationClaimToken: null,
-            notificationClaimUntil: null,
-          })
-          .where(
-            'id = :submissionId AND status = :status AND notification_claim_token = :claimToken',
-            { submissionId, status, claimToken },
-          )
-          .execute();
-        if (!completed.affected) {
-          this.logger.warn(
-            `KYC email accepted after claim was superseded: submission=${submissionId} claim=${claimToken}`,
-          );
-        }
+      const completed = await this.submissionRepository
+        .createQueryBuilder()
+        .update(KycSubmission)
+        .set({
+          notifiedAt: () => 'CURRENT_TIMESTAMP',
+          notificationClaimToken: null,
+          notificationClaimUntil: null,
+        })
+        .where(
+          'id = :submissionId AND status = :status AND notification_claim_token = :claimToken',
+          { submissionId, status, claimToken },
+        )
+        .execute();
+      if (!completed.affected) {
+        this.logger.warn(
+          `KYC email accepted after claim was superseded: submission=${submissionId} claim=${claimToken}`,
+        );
       }
     } finally {
-      // Bao gồm DB read lỗi, toggle tắt, SendGrid lỗi và completion lỗi.
+      // Bao gồm DB read lỗi, SendGrid lỗi và completion lỗi.
       // Không nhả claim mới của worker khác. Nếu DB chết, lease tự hết hạn.
       await this.releaseClaim(submissionId, claimToken);
     }

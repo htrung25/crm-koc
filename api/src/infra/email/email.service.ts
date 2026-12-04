@@ -1,6 +1,5 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { RedisClientType } from 'redis';
 import sgMail from '@sendgrid/mail';
 
 const SENDGRID_SEND_TIMEOUT_MS = 10_000;
@@ -13,10 +12,7 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private readonly from: string;
 
-  constructor(
-    private readonly configService: ConfigService,
-    @Inject('REDIS_CLIENT') private readonly redis: RedisClientType,
-  ) {
+  constructor(configService: ConfigService) {
     const apiKey = configService.get<string>('SENDGRID_API_KEY', '');
     this.from = configService.get<string>(
       'SENDGRID_FROM',
@@ -28,26 +24,6 @@ export class EmailService {
     } else {
       this.logger.warn('SENDGRID_API_KEY is missing. Emails will not be sent.');
     }
-  }
-
-  private async isSystemEmailActive(): Promise<boolean> {
-    try {
-      const data = await this.redis.get('environment_toggles');
-      if (data) {
-        const toggles = JSON.parse(data) as {
-          ENV_SYSTEM_EMAILS_ACTIVE?: boolean;
-        };
-        if (toggles.ENV_SYSTEM_EMAILS_ACTIVE === false) {
-          return false;
-        }
-      }
-    } catch (e) {
-      this.logger.error(
-        'Failed to parse environment_toggles in EmailService',
-        e,
-      );
-    }
-    return true;
   }
 
   private getBaseHtml(content: string): string {
@@ -144,14 +120,7 @@ export class EmailService {
     tier: string;
     rejectReason?: string | null;
     reviewNote?: string | null;
-  }): Promise<boolean> {
-    if (!(await this.isSystemEmailActive())) {
-      this.logger.warn(
-        `Email Service Toggled Off. Dropping KYC status notification to ${opts.to}.`,
-      );
-      return false;
-    }
-
+  }): Promise<void> {
     let detailSection = '';
     if (opts.rejectReason) {
       detailSection += `<p style="margin:0 0 10px;font-size:15px;color:#374151;"><strong>Reason:</strong> ${escapeHtml(opts.rejectReason)}</p>`;
@@ -180,7 +149,6 @@ export class EmailService {
       text: `Hello ${opts.displayName},\n\nYour ${opts.tier} KYC submission status has been updated to: ${opts.status.toUpperCase()}.\n\nBest regards,\nCRM-KOC System`,
       html: this.getBaseHtml(content),
     });
-    return true;
   }
 
   async sendWithdrawalRejected(opts: {
@@ -189,14 +157,7 @@ export class EmailService {
     transactionCode: string;
     amount: string;
     rejectReason: string;
-  }): Promise<boolean> {
-    if (!(await this.isSystemEmailActive())) {
-      this.logger.warn(
-        `Email Service Toggled Off. Dropping withdrawal rejection to ${opts.to}.`,
-      );
-      return false;
-    }
-
+  }): Promise<void> {
     const content = `
       <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
@@ -214,7 +175,6 @@ export class EmailService {
       text: `Hello ${opts.displayName},\n\nYour withdrawal ${opts.transactionCode} of ${opts.amount} VND was rejected and refunded to your wallet.\nReason: ${opts.rejectReason}\n\nBest regards,\nCRM-KOC System`,
       html: this.getBaseHtml(content),
     });
-    return true;
   }
 
   async sendWithdrawalOverdue(opts: {
@@ -223,14 +183,7 @@ export class EmailService {
     amount: string;
     claimedByEmail: string | null;
     processingStartedAt: Date;
-  }): Promise<boolean> {
-    if (!(await this.isSystemEmailActive())) {
-      this.logger.warn(
-        `Email Service Toggled Off. Dropping overdue reminder for ${opts.transactionCode}.`,
-      );
-      return false;
-    }
-
+  }): Promise<void> {
     const claimedBy = opts.claimedByEmail ?? 'unknown admin';
     const startedAt = opts.processingStartedAt.toISOString();
     const content = `
@@ -249,6 +202,5 @@ export class EmailService {
       text: `Withdrawal ${opts.transactionCode} of ${opts.amount} VND claimed by ${claimedBy} at ${startedAt} is past its processing deadline. This reminder repeats every hour until it is closed.`,
       html: this.getBaseHtml(content),
     });
-    return true;
   }
 }
