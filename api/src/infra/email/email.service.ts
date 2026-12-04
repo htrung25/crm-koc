@@ -177,6 +177,58 @@ export class EmailService {
     });
   }
 
+  async sendCampaignDecision(opts: {
+    to: string;
+    displayName: string;
+    campaignCode: string;
+    title: string;
+    outcome: string;
+    nextStep: string;
+    reason: string | null;
+    feedbackItems: { fieldPath: string; message: string }[];
+  }): Promise<void> {
+    const reasonHtml = opts.reason
+      ? `<p style="margin:0 0 16px;font-size:15px;color:#374151;"><strong>Reason:</strong> ${escapeHtml(opts.reason)}</p>`
+      : '';
+    const feedbackHtml = opts.feedbackItems.length
+      ? `<div style="background:#f3f4f6;padding:16px;border-radius:6px;margin-bottom:16px;"><ul style="margin:0;padding-left:20px;font-size:15px;color:#374151;line-height:1.6;">${opts.feedbackItems
+          .map(
+            (item) =>
+              `<li><strong>${escapeHtml(item.fieldPath)}</strong>: ${escapeHtml(item.message)}</li>`,
+          )
+          .join('')}</ul></div>`
+      : '';
+    const content = `
+      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+        Your campaign <strong>${escapeHtml(opts.campaignCode)}</strong> (${escapeHtml(opts.title)}) ${escapeHtml(opts.outcome)}.
+      </p>
+      ${reasonHtml}
+      ${feedbackHtml}
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">${escapeHtml(opts.nextStep)}</p>
+    `;
+    const textFeedback = opts.feedbackItems
+      .map((item) => `- ${item.fieldPath}: ${item.message}`)
+      .join('\n');
+
+    await sgMail.send({
+      from: this.from,
+      to: opts.to,
+      subject: `[CRM-KOC] Campaign ${opts.campaignCode} ${opts.outcome}`,
+      text: [
+        `Hello ${opts.displayName},`,
+        `Your campaign ${opts.campaignCode} (${opts.title}) ${opts.outcome}.`,
+        opts.reason ? `Reason: ${opts.reason}` : '',
+        textFeedback,
+        opts.nextStep,
+        'Best regards,\nCRM-KOC System',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      html: this.getBaseHtml(content),
+    });
+  }
+
   async sendWithdrawalOverdue(opts: {
     to: string[];
     transactionCode: string;

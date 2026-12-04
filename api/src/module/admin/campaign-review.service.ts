@@ -3,25 +3,25 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Transactional } from 'typeorm-transactional';
+import { Transactional, runOnTransactionCommit } from 'typeorm-transactional';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { firstBusinessCode } from '../../common/util/business-code.util';
 import {
   ECampaignActorType,
+  ECampaignRejectReason,
   ECampaignStatus,
   ECategoryPolicy,
   EReviewDecision,
   EReviewSubmissionStatus,
 } from '../../common/enum/campaign.enum';
-import {
-  EAuditLogCategory,
-  ELoginAction,
-} from '../../common/enum/audit-log.enum';
+import { EAuditLogCategory } from '../../common/enum/audit-log.enum';
+import { EmailQueueService } from '../../infra/email/email-queue.service';
 import { BRAND_KYC_TIERS } from '../kyc/constants/kyc.constants';
 import { ESortOrder } from '../../common/enum/sort-fields.enum';
 import { PaginationDto } from '../../common/dto/pagination.dto';
@@ -35,9 +35,9 @@ import { CampaignService } from '../brand/campaign.service';
 import { CampaignTransitionService } from '../brand/campaign-transition.service';
 import { CAMPAIGN_CONFIG_GROUP } from '../brand/constants/campaign.constants';
 import {
-  ApproveCampaignDto,
-  CampaignApprovedResponseDto,
-} from './dto/approve-campaign.dto';
+  CampaignDecisionDto,
+  CampaignDecisionResponseDto,
+} from './dto/campaign-decision.dto';
 import { Campaign } from '../brand/entities/campaign.entity';
 import { CampaignCategory } from '../brand/entities/campaign-category.entity';
 import { CampaignDeliverable } from '../brand/entities/campaign-deliverable.entity';
@@ -52,10 +52,20 @@ import {
   CampaignReviewDetailResponseDto,
   CampaignReviewDiffItemDto,
 } from './dto/campaign-review-detail.dto';
-import { CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS } from './constants/campaign-review.constants';
+import {
+  CAMPAIGN_DECISION_AUDIT_ACTION,
+  CAMPAIGN_DECISION_FIELDS,
+  CAMPAIGN_DECISION_OPTIONAL_FIELDS,
+  CAMPAIGN_DECISION_STATUS,
+  CAMPAIGN_FEEDBACK_ROW_PATH_PATTERN,
+  CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS,
+  MAX_CHANGE_REQUEST_ROUNDS,
+} from './constants/campaign-review.constants';
 
 @Injectable()
 export class CampaignReviewService {
+  private readonly logger = new Logger(CampaignReviewService.name);
+
   constructor(
     @InjectRepository(Campaign)
     private readonly campaigns: Repository<Campaign>,
@@ -69,6 +79,7 @@ export class CampaignReviewService {
     private readonly kyc: KycService,
     private readonly audit: AuditLogService,
     private readonly escrow: EscrowService,
+    private readonly emailQueue: EmailQueueService,
   ) {}
 
   async findQueue(
@@ -216,11 +227,22 @@ export class CampaignReviewService {
   }
 
   @Transactional()
-  async approve(
+  async decide(
     submissionId: string,
-    dto: ApproveCampaignDto,
+    dto: CampaignDecisionDto,
     reviewerId: string,
-  ): Promise<CampaignApprovedResponseDto> {
+  ): Promise<CampaignDecisionResponseDto> {
+    const misplaced = CAMPAIGN_DECISION_OPTIONAL_FIELDS.filter(
+      (field) =>
+        dto[field] !== undefined &&
+        !CAMPAIGN_DECISION_FIELDS[dto.decision].includes(field),
+    );
+    if (misplaced.length) {
+      throw new BadRequestException(
+        `${misplaced.join(', ')} not allowed for decision ${dto.decision}`,
+      );
+    }
+
     const reference = await this.submissions.findOneBy({ id: submissionId });
     if (!reference)
       throw new NotFoundException('campaign review does not exist');
@@ -255,6 +277,98 @@ export class CampaignReviewService {
       );
     }
 
+    const now = new Date();
+    let budget: string | null = null;
+    if (dto.decision === EReviewDecision.APPROVE) {
+      budget = await this.assertApprovable(submission, current, dto, now);
+    } else if (dto.decision === EReviewDecision.REQUEST_CHANGES) {
+      await this.assertChangeRequest(submission, dto);
+    } else {
+      this.assertRejection(submission, dto);
+    }
+
+    const updated = await this.transitions.apply({
+      campaignId: current.id,
+      expectedVersion: dto.expectedCampaignVersion,
+      expectedStatus: ECampaignStatus.PENDING_APPROVAL,
+      next: CAMPAIGN_DECISION_STATUS[dto.decision],
+      actor: { type: ECampaignActorType.ADMIN, id: reviewerId },
+      patch:
+        dto.decision === EReviewDecision.APPROVE
+          ? { approvedAt: now }
+          : undefined,
+      reasonCode: dto.reasonCode,
+    });
+    // Cùng transaction: ví không đủ thì duyệt rollback, campaign giữ PENDING.
+    if (budget && BigInt(budget) > 0n) {
+      await this.escrow.lock(current.brandId, current.id, budget);
+    }
+    // Dòng submission đang bị khoá FOR UPDATE và đã kiểm OPEN ở trên.
+    await this.submissions.update(
+      { id: submission.id },
+      {
+        status: EReviewSubmissionStatus.DECIDED,
+        decision: dto.decision,
+        decidedBy: reviewerId,
+        decidedAt: now,
+        reasonCode: dto.reasonCode ?? null,
+        checklistResult:
+          dto.decision === EReviewDecision.APPROVE
+            ? {
+                restrictedCategoryReviewed:
+                  dto.checklistResult?.restrictedCategoryReviewed === true,
+              }
+            : undefined,
+        feedbackItems: dto.feedbackItems?.length
+          ? dto.feedbackItems.map(({ fieldPath, message }) => ({
+              fieldPath,
+              message,
+            }))
+          : null,
+      },
+    );
+    await this.audit.writeRequired({
+      category: EAuditLogCategory.APPROVAL,
+      action: CAMPAIGN_DECISION_AUDIT_ACTION[dto.decision],
+      accountId: reviewerId,
+      resourceType: 'campaign',
+      resourceId: current.id,
+      metadata: {
+        submissionId: submission.id,
+        revisionNumber: submission.revisionNumber,
+        campaignVersion: updated.version,
+        ...(dto.reasonCode && { reasonCode: dto.reasonCode }),
+      },
+    });
+    // Sau commit: rollback thì không báo brand một quyết định không tồn tại.
+    runOnTransactionCommit(() => {
+      this.emailQueue
+        .enqueueCampaignDecision(submission.id)
+        .catch((error: unknown) =>
+          this.logger.error(
+            `enqueue decision email failed for submission ${submission.id}`,
+            error as Error,
+          ),
+        );
+    });
+    return {
+      id: updated.id,
+      submissionId: submission.id,
+      revisionNumber: submission.revisionNumber,
+      decision: dto.decision,
+      status: updated.status,
+      version: updated.version,
+      approvedAt: dto.decision === EReviewDecision.APPROVE ? now : null,
+    };
+  }
+
+  /** Luật chỉ của approve; trả cash_budget cần khoá ký quỹ. */
+  private async assertApprovable(
+    submission: CampaignReviewSubmission,
+    current: Campaign,
+    dto: CampaignDecisionDto,
+    now: Date,
+  ): Promise<string | null> {
     const content = this.hydrate(submission, current);
     // Đọc DB tại lúc quyết định; appliedPolicy cũ chỉ dùng giải thích, không cấp quyền.
     const config = await this.configuration.getByGroupFromDatabase(
@@ -263,7 +377,6 @@ export class CampaignReviewService {
     const category = content.campaign.categoryId
       ? await this.categories.findOneBy({ id: content.campaign.categoryId })
       : null;
-    const now = new Date();
     const missingTiers = await this.kyc.missingTiers(
       current.brandId,
       BRAND_KYC_TIERS,
@@ -298,54 +411,81 @@ export class CampaignReviewService {
         ],
       });
     }
+    return content.campaign.cashBudget;
+  }
 
-    const updated = await this.transitions.apply({
-      campaignId: current.id,
-      expectedVersion: dto.expectedCampaignVersion,
-      expectedStatus: ECampaignStatus.PENDING_APPROVAL,
-      next: ECampaignStatus.APPROVED,
-      actor: { type: ECampaignActorType.ADMIN, id: reviewerId },
-      patch: { approvedAt: now },
+  private async assertChangeRequest(
+    submission: CampaignReviewSubmission,
+    dto: CampaignDecisionDto,
+  ): Promise<void> {
+    const rounds = await this.submissions.countBy({
+      campaignId: submission.campaignId,
+      decision: EReviewDecision.REQUEST_CHANGES,
     });
-    // Cùng transaction: ví không đủ thì duyệt rollback, campaign giữ PENDING.
-    const budget = content.campaign.cashBudget;
-    if (budget && BigInt(budget) > 0n) {
-      await this.escrow.lock(current.brandId, current.id, budget);
+    if (rounds >= MAX_CHANGE_REQUEST_ROUNDS) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_REVIEW_ROUNDS_EXCEEDED,
+        message: `campaign already had ${rounds} change requests; approve or reject it`,
+        maxRounds: MAX_CHANGE_REQUEST_ROUNDS,
+      });
     }
-    // Dòng submission đang bị khoá FOR UPDATE và đã kiểm OPEN ở trên.
-    await this.submissions.update(
-      { id: submission.id },
-      {
-        status: EReviewSubmissionStatus.DECIDED,
-        decision: EReviewDecision.APPROVE,
-        decidedBy: reviewerId,
-        decidedAt: now,
-        checklistResult: {
-          restrictedCategoryReviewed:
-            dto.checklistResult?.restrictedCategoryReviewed === true,
-        },
-      },
-    );
-    await this.audit.writeRequired({
-      category: EAuditLogCategory.APPROVAL,
-      action: ELoginAction.APPROVE,
-      accountId: reviewerId,
-      resourceType: 'campaign',
-      resourceId: current.id,
-      metadata: {
-        submissionId: submission.id,
-        revisionNumber: submission.revisionNumber,
-        campaignVersion: updated.version,
-      },
+    if (!dto.feedbackItems?.length) throw this.feedbackEmpty('request_changes');
+    this.assertFeedbackPaths(submission, dto);
+  }
+
+  private assertRejection(
+    submission: CampaignReviewSubmission,
+    dto: CampaignDecisionDto,
+  ): void {
+    if (!dto.reasonCode) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_REJECT_REASON_REQUIRED,
+        message: 'reject requires reasonCode',
+      });
+    }
+    // "other" không tự giải thích: brand phải biết lý do cụ thể.
+    if (
+      dto.reasonCode === ECampaignRejectReason.OTHER &&
+      !dto.feedbackItems?.length
+    ) {
+      throw this.feedbackEmpty('reject with reasonCode=other');
+    }
+    this.assertFeedbackPaths(submission, dto);
+  }
+
+  private feedbackEmpty(context: string): UnprocessableEntityException {
+    return new UnprocessableEntityException({
+      businessCode: EBusinessCode.CAMPAIGN_REVIEW_FEEDBACK_EMPTY,
+      message: `${context} requires at least one feedback item`,
     });
-    return {
-      id: updated.id,
-      submissionId: submission.id,
-      revisionNumber: submission.revisionNumber,
-      status: updated.status,
-      version: updated.version,
-      approvedAt: now,
-    };
+  }
+
+  // fieldPath phải trỏ vào bản đã gửi, không thì FE của brand không biết tô chỗ nào.
+  private assertFeedbackPaths(
+    submission: CampaignReviewSubmission,
+    dto: CampaignDecisionDto,
+  ): void {
+    const { campaign, deliverables, assets } = submission.snapshot;
+    const has = (row: unknown, field: string) =>
+      typeof row === 'object' &&
+      row !== null &&
+      field in row &&
+      !CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS.includes(field);
+    const unknownPaths = (dto.feedbackItems ?? [])
+      .map((item) => item.fieldPath)
+      .filter((path) => {
+        const match = path.match(CAMPAIGN_FEEDBACK_ROW_PATH_PATTERN);
+        if (!match) return !has(campaign, path);
+        const row = (match[1] === 'assets' ? assets : deliverables)[
+          Number(match[2])
+        ];
+        return !row || (match[3] !== undefined && !has(row, match[3]));
+      });
+    if (unknownPaths.length) {
+      throw new BadRequestException(
+        `fieldPath not in the submitted campaign: ${unknownPaths.join(', ')}`,
+      );
+    }
   }
 
   private async preconditionIssues(

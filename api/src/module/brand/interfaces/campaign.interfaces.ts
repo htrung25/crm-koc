@@ -24,6 +24,12 @@ export interface CampaignSnapshotDeliverable extends Record<string, unknown> {
   deliverableId?: string;
 }
 
+/** Một mục admin yêu cầu sửa; fieldPath cùng dạng path của diff T08. */
+export interface CampaignFeedbackItem {
+  fieldPath: string;
+  message: string;
+}
+
 export interface CampaignSnapshot {
   campaign: Record<string, unknown>;
   deliverables: CampaignSnapshotDeliverable[];

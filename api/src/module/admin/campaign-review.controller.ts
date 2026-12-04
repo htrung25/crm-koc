@@ -34,15 +34,16 @@ import { IpWhitelistGuard } from './ip-whitelist.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignReviewService } from './campaign-review.service';
 import {
-  ApproveCampaignDto,
-  CampaignApprovedResponseDto,
-} from './dto/approve-campaign.dto';
+  CampaignDecisionDto,
+  CampaignDecisionResponseDto,
+} from './dto/campaign-decision.dto';
 import { CampaignReviewItemDto } from './dto/campaign-review-list.dto';
 import {
   CampaignReviewDetailResponseDto,
   CampaignReviewDiffItemDto,
   CampaignReviewDiffQueryDto,
 } from './dto/campaign-review-detail.dto';
+import { MAX_CHANGE_REQUEST_ROUNDS } from './constants/campaign-review.constants';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
 
@@ -122,13 +123,17 @@ export class CampaignReviewController {
   @Post(':submissionId/decision')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Approve the latest open campaign review against current policy',
+    summary: 'Approve, request changes or reject the latest open review',
     description:
-      'Currently supports decision=approve only. Any admin with an allowed IP may approve.',
+      'approve re-checks current policy and locks the budget in escrow. ' +
+      `request_changes needs feedbackItems and is limited to ${MAX_CHANGE_REQUEST_ROUNDS} rounds per campaign. ` +
+      'reject needs reasonCode (feedbackItems too when reasonCode=other). ' +
+      'The brand is emailed after commit. Any admin with an allowed IP may decide.',
   })
-  @ApiOkResponse({ type: CampaignApprovedResponseDto })
+  @ApiOkResponse({ type: CampaignDecisionResponseDto })
   @ApiBadRequestResponse({
-    description: 'Invalid body or unsupported decision',
+    description:
+      'Invalid body, field not allowed for the decision, or fieldPath not in the submission',
   })
   @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
   @ApiForbiddenResponse({
@@ -140,13 +145,15 @@ export class CampaignReviewController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Current policy or restricted category checklist is not satisfied',
+      'approve: policy/checklist/balance not satisfied. ' +
+      'request_changes: feedback empty (7008) or rounds used up (7020). ' +
+      'reject: reasonCode missing (7021) or other without feedback (7008)',
   })
-  approve(
+  decide(
     @Request() request: { user: AuthenticatedAccount },
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
-    @Body() dto: ApproveCampaignDto,
-  ): Promise<CampaignApprovedResponseDto> {
-    return this.reviews.approve(submissionId, dto, request.user.id);
+    @Body() dto: CampaignDecisionDto,
+  ): Promise<CampaignDecisionResponseDto> {
+    return this.reviews.decide(submissionId, dto, request.user.id);
   }
 }

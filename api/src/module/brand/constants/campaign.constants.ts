@@ -2,7 +2,9 @@ import {
   ECampaignAction,
   ECampaignActorType,
   ECampaignContentType,
+  ECampaignRejectReason,
   ECampaignStatus,
+  EReviewDecision,
 } from '../../../common/enum/campaign.enum';
 import { ECollaborationStatus } from '../../../common/enum/collaboration-status.enum';
 import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
@@ -113,7 +115,59 @@ export const CAMPAIGN_CONFIG_KEY = {
 } as const;
 
 /*Bị từ chối vì lý do trong danh sách này thì KHÔNG gửi lại được */
-export const NON_RESUBMITTABLE_REJECT_REASONS = ['policy_block', 'permanent'];
+export const NON_RESUBMITTABLE_REJECT_REASONS: string[] = [
+  ECampaignRejectReason.POLICY_BLOCK,
+  ECampaignRejectReason.PERMANENT,
+  ECampaignRejectReason.PROHIBITED_PRODUCT,
+  ECampaignRejectReason.FRAUD_SUSPECTED,
+  ECampaignRejectReason.DUPLICATE_CAMPAIGN,
+];
+
+/** Nội dung email báo quyết định duyệt cho brand. */
+export const CAMPAIGN_DECISION_EMAIL: Record<
+  EReviewDecision,
+  { outcome: string; nextStep: string }
+> = {
+  [EReviewDecision.APPROVE]: {
+    outcome: 'was approved',
+    nextStep: 'The budget is now held in escrow and creators can apply.',
+  },
+  [EReviewDecision.REQUEST_CHANGES]: {
+    outcome: 'needs changes',
+    nextStep: 'Update the items above and submit the campaign again.',
+  },
+  [EReviewDecision.REJECT]: {
+    outcome: 'was rejected',
+    nextStep: 'You can edit the campaign and submit it again.',
+  },
+};
+
+/** Câu hiển thị cho brand (email); FE tự dịch theo mã. */
+export const CAMPAIGN_REJECT_REASON_LABEL: Record<
+  ECampaignRejectReason,
+  string
+> = {
+  [ECampaignRejectReason.POLICY_BLOCK]: 'Violates platform policy',
+  [ECampaignRejectReason.PERMANENT]: 'Permanently rejected by the review team',
+  [ECampaignRejectReason.PROHIBITED_PRODUCT]:
+    'The product or service is prohibited on the platform',
+  [ECampaignRejectReason.FRAUD_SUSPECTED]: 'Suspected fraud or scam',
+  [ECampaignRejectReason.DUPLICATE_CAMPAIGN]:
+    'Duplicates another campaign of the brand',
+  [ECampaignRejectReason.MISLEADING_CLAIMS]:
+    'Contains misleading or unverifiable claims',
+  [ECampaignRejectReason.INAPPROPRIATE_CONTENT]:
+    'Contains inappropriate or offensive content',
+  [ECampaignRejectReason.INCOMPLETE_INFORMATION]:
+    'Information is too incomplete to review',
+  [ECampaignRejectReason.INVALID_ASSETS]:
+    'Images are invalid, low quality or infringe rights',
+  [ECampaignRejectReason.UNCLEAR_USAGE_RIGHTS]:
+    'Content usage rights are unclear',
+  [ECampaignRejectReason.UNFAIR_TERMS]:
+    'Compensation, deadlines or cancellation terms are unfair to creators',
+  [ECampaignRejectReason.OTHER]: 'Other reason, see the reviewer notes',
+};
 
 /** reason_code của dòng lịch sử APPROVED → APPROVED khi brand đóng tuyển sớm. */
 export const CAMPAIGN_REASON_RECRUITMENT_CLOSED = 'recruitment_closed';

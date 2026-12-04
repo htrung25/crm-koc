@@ -13,6 +13,7 @@ import {
 } from '../../../common/enum/campaign.enum';
 import type {
   CampaignAppliedPolicy,
+  CampaignFeedbackItem,
   CampaignSnapshot,
 } from '../types/campaign.types';
 
@@ -73,7 +74,7 @@ export class CampaignReviewSubmission {
 
   /** Danh sách field/checklist admin yêu cầu sửa. */
   @Column({ type: 'jsonb', nullable: true })
-  feedbackItems: unknown;
+  feedbackItems: CampaignFeedbackItem[] | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

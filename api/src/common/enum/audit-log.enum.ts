@@ -19,6 +19,7 @@ export enum ELoginAction {
   // category=approval
   APPROVE = 'approve',
   REJECT = 'reject',
+  REQUEST_CHANGES = 'request_changes',
 }
 
 // Admin xử lý lệnh rút tiền
