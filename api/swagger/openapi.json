@@ -2704,6 +2704,120 @@
         ]
       }
     },
+    "/admin/campaign-reviews/{submissionId}": {
+      "get": {
+        "description": "Content comes from the submission snapshot, not the live campaign. automatedChecks re-runs the approve rules against current policy; policy compares the floor and category policy at submission with now.",
+        "operationId": "CampaignReviewController_findOne",
+        "parameters": [
+          {
+            "name": "submissionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignReviewDetailResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          },
+          "404": {
+            "description": "Campaign review does not exist"
+          },
+          "409": {
+            "description": "Submission snapshot is invalid"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "One campaign review, as submitted",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
+    "/admin/campaign-reviews/{submissionId}/diff": {
+      "get": {
+        "description": "Compares this submission with revision `against` (default: previous). Deliverables match by id (by position if either side lacks ids), assets by storage key. Index in path: removed items use their index in `against`, changed and added items their index in this submission.",
+        "operationId": "CampaignReviewController_diff",
+        "parameters": [
+          {
+            "name": "submissionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "against",
+            "required": false,
+            "in": "query",
+            "description": "Earlier revision to compare with (< revisionNumber); defaults to revisionNumber - 1",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignReviewDiffItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Revision 1 has no previous revision"
+          },
+          "400": {
+            "description": "Invalid against, or against is not lower than this revision"
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          },
+          "404": {
+            "description": "Campaign review or the revision to compare does not exist"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Changes between two revisions of a campaign",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
     "/admin/campaign-reviews/{submissionId}/decision": {
       "post": {
         "description": "Currently supports decision=approve only. Any admin with an allowed IP may approve.",
@@ -8118,6 +8232,259 @@
           "campaignVersion",
           "submittedAt",
           "campaign"
+        ]
+      },
+      "CampaignReviewSubmissionItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revisionNumber": {
+            "type": "number"
+          },
+          "campaignVersion": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "decided",
+              "invalidated"
+            ]
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "submittedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "request_changes",
+              "reject"
+            ],
+            "nullable": true
+          },
+          "decidedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reasonCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "revisionNumber",
+          "campaignVersion",
+          "status",
+          "submittedAt",
+          "submittedBy",
+          "decision",
+          "decidedBy",
+          "decidedAt",
+          "reasonCode"
+        ]
+      },
+      "CampaignReviewCampaignRefItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "brandName"
+        ]
+      },
+      "CampaignReviewPolicyValueItemDto": {
+        "type": "object",
+        "properties": {
+          "atSubmission": {
+            "type": "string",
+            "nullable": true
+          },
+          "current": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "atSubmission differs from current"
+          }
+        },
+        "required": [
+          "atSubmission",
+          "current",
+          "changed"
+        ]
+      },
+      "CampaignReviewPolicyItemDto": {
+        "type": "object",
+        "properties": {
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cashFloor": {
+            "description": "Cash floor (VND)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CampaignReviewPolicyValueItemDto"
+              }
+            ]
+          },
+          "cashFloorSourceKey": {
+            "description": "Config key the cash floor came from",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CampaignReviewPolicyValueItemDto"
+              }
+            ]
+          },
+          "categoryPolicy": {
+            "$ref": "#/components/schemas/CampaignReviewPolicyValueItemDto"
+          }
+        },
+        "required": [
+          "capturedAt",
+          "cashFloor",
+          "cashFloorSourceKey",
+          "categoryPolicy"
+        ]
+      },
+      "CampaignReviewIssueItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "CAMPAIGN_CASH_BELOW_FLOOR"
+          },
+          "fieldPath": {
+            "type": "string",
+            "example": "cashBudget"
+          },
+          "message": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "fieldPath",
+          "message"
+        ]
+      },
+      "CampaignReviewDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "submission": {
+            "$ref": "#/components/schemas/CampaignReviewSubmissionItemDto"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignReviewCampaignRefItemDto"
+          },
+          "snapshot": {
+            "type": "object",
+            "description": "Content as submitted: { campaign, deliverables, assets }"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/CampaignReviewPolicyItemDto"
+          },
+          "automatedChecks": {
+            "description": "Errors approve would return now; empty when approvable",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignReviewIssueItemDto"
+            }
+          },
+          "manualChecks": {
+            "example": [
+              "restrictedCategoryReviewed"
+            ],
+            "description": "checklistResult keys the reviewer must confirm",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isLatestRevision": {
+            "type": "boolean",
+            "description": "UI hint only; /decision enforces it"
+          }
+        },
+        "required": [
+          "submission",
+          "campaign",
+          "snapshot",
+          "policy",
+          "automatedChecks",
+          "manualChecks",
+          "isLatestRevision"
+        ]
+      },
+      "CampaignReviewDiffItemDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "deliverables[1].publishDeadline",
+            "description": "Removed items: index in `against`; changed/added: index in this submission"
+          },
+          "before": {
+            "type": "object",
+            "nullable": true,
+            "description": "Any JSON value"
+          },
+          "after": {
+            "type": "object",
+            "nullable": true,
+            "description": "Any JSON value"
+          }
+        },
+        "required": [
+          "path",
+          "before",
+          "after"
         ]
       },
       "CampaignApprovalChecklistDto": {
