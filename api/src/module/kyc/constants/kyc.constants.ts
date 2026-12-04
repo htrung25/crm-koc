@@ -24,6 +24,15 @@ export const OPEN_KYC_STATUSES = [
   EKycStatus.MORE_INFO,
 ];
 
+/**
+ * Xoá account: hồ sơ ở các trạng thái này chuyển EXPIRED để nhả unique CCCD (người đó
+ * KYC lại được ở account mới). Dữ liệu và ảnh giữ nguyên cho nghĩa vụ đối soát.
+ */
+export const KYC_STATUSES_EXPIRED_ON_ACCOUNT_DELETION = [
+  ...OPEN_KYC_STATUSES,
+  EKycStatus.VERIFIED,
+];
+
 /** Số lượt nộp tối đa. MORE_INFO không tính vào đây. */
 export const MAX_KYC_ATTEMPTS = 3;
 
