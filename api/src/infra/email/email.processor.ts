@@ -5,32 +5,44 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DelayedError, type Job } from 'bullmq';
 import { Raw, Repository } from 'typeorm';
-import { EmailService } from '../email.service';
-import { EKycRejectReason } from '../../../common/enum/kyc.enum';
-import { AuthEntity } from '../../../module/auth/entities/auth.entity';
+import { EmailService } from './email.service';
+import { EKycRejectReason } from '../../common/enum/kyc.enum';
+import { AuthEntity } from '../../module/auth/entities/auth.entity';
 import {
   KYC_STATUS_LABEL,
   KYC_TIER_LABEL,
-} from '../../../module/kyc/constants/kyc.constants';
-import { KycSubmission } from '../../../module/kyc/entities/kyc-submission.entity';
-import { OtpService } from '../../../security/otp.service';
-import { SystemConfigurationService } from '../../../module/system-configuration/system-configuration.service';
+} from '../../module/kyc/constants/kyc.constants';
+import { KycSubmission } from '../../module/kyc/entities/kyc-submission.entity';
+import { OtpService } from '../../security/otp.service';
+import { SystemConfigurationService } from '../../module/system-configuration/system-configuration.service';
 import {
+  JOB_SEND_CAMPAIGN_DECISION,
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
   JOB_SEND_WITHDRAWAL_OVERDUE,
   JOB_SEND_WITHDRAWAL_REJECTED,
   QUEUE_EMAIL,
-} from '../../queue/queue-names';
+} from '../queue/queue-names';
 import type {
+  CampaignDecisionEmailJob,
   SendKycStatusJob,
   SendOtpJob,
   WithdrawalEmailJob,
-} from '../types/email-job.types';
-import { Withdrawal } from '../../../module/payment/entities/withdrawal.entity';
-import { EWithdrawalStatus } from '../../../common/enum/payment.enum';
-import { EAdminRole } from '../../../module/admin/constants/admin-roles.enum';
-import { BLOCKED_ACCOUNT_STATUSES } from '../../../common/constants/account.constants';
+} from './types/email-job.types';
+import { Withdrawal } from '../../module/payment/entities/withdrawal.entity';
+import { EWithdrawalStatus } from '../../common/enum/payment.enum';
+import { EAdminRole } from '../../module/admin/constants/admin-roles.enum';
+import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
+import {
+  ECampaignRejectReason,
+  EReviewSubmissionStatus,
+} from '../../common/enum/campaign.enum';
+import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-review-submission.entity';
+import {
+  CAMPAIGN_DECISION_EMAIL,
+  CAMPAIGN_REJECT_REASON_LABEL,
+  NON_RESUBMITTABLE_REJECT_REASONS,
+} from '../../module/brand/constants/campaign.constants';
 
 const EMAIL_PROCESSOR_CONCURRENCY = 5;
 // Dài hơn timeout SendGrid 10s; mọi ghi hoàn tất/nhả lease đều ràng token.
@@ -54,6 +66,8 @@ export class EmailProcessor extends WorkerHost {
     @InjectRepository(Withdrawal)
     private readonly withdrawalRepository: Repository<Withdrawal>,
     private readonly systemConfig: SystemConfigurationService,
+    @InjectRepository(CampaignReviewSubmission)
+    private readonly reviewRepository: Repository<CampaignReviewSubmission>,
   ) {
     super();
     this.otpTtlSeconds = Number(configService.get('OTP_TTL_SECONDS', 300));
@@ -77,6 +91,8 @@ export class EmailProcessor extends WorkerHost {
         return this.sendWithdrawalRejected(job);
       case JOB_SEND_WITHDRAWAL_OVERDUE:
         return this.sendWithdrawalOverdue(job);
+      case JOB_SEND_CAMPAIGN_DECISION:
+        return this.sendCampaignDecision(job);
       default:
         this.logger.warn(`unrecognized email job: ${job.name}`);
     }
@@ -233,6 +249,41 @@ export class EmailProcessor extends WorkerHost {
       transactionCode: withdrawal.transactionCode,
       amount: withdrawal.amount,
       rejectReason: withdrawal.rejectReason,
+    });
+  }
+
+  private async sendCampaignDecision(job: Job): Promise<void> {
+    const { submissionId } = job.data as CampaignDecisionEmailJob;
+    const submission = await this.reviewRepository.findOne({
+      where: { id: submissionId, status: EReviewSubmissionStatus.DECIDED },
+      relations: { campaign: true },
+    });
+    if (!submission?.decision || !submission.campaign) return;
+
+    const account = await this.accountRepository.findOne({
+      where: { id: submission.campaign.brandId },
+      select: { email: true, name: true },
+    });
+    if (!account?.email) {
+      this.logger.warn(`brand of review ${submissionId} has no email`);
+      return;
+    }
+
+    const reasonCode = submission.reasonCode as ECampaignRejectReason | null;
+    const title = submission.snapshot.campaign.title;
+    const { outcome, nextStep } = CAMPAIGN_DECISION_EMAIL[submission.decision];
+    await this.emailService.sendCampaignDecision({
+      to: account.email,
+      displayName: account.name || 'Valued User',
+      campaignCode: submission.campaign.code,
+      title: typeof title === 'string' ? title : '',
+      outcome,
+      nextStep:
+        reasonCode && NON_RESUBMITTABLE_REJECT_REASONS.includes(reasonCode)
+          ? 'This reason does not allow resubmission.'
+          : nextStep,
+      reason: reasonCode ? CAMPAIGN_REJECT_REASON_LABEL[reasonCode] : null,
+      feedbackItems: submission.feedbackItems ?? [],
     });
   }
 

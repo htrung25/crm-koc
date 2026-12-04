@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { emailJobOptions } from '../queue/job-options';
 import {
+  JOB_SEND_CAMPAIGN_DECISION,
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
   JOB_SEND_WITHDRAWAL_OVERDUE,
@@ -11,6 +12,7 @@ import {
 } from '../queue/queue-names';
 import type { EKycStatus } from '../../common/enum/kyc.enum';
 import type {
+  CampaignDecisionEmailJob,
   SendKycStatusJob,
   SendOtpJob,
   WithdrawalEmailJob,
@@ -47,6 +49,15 @@ export class EmailQueueService {
     await this.queue.add(job, payload, {
       ...emailJobOptions(job),
       jobId: `${job}-${withdrawalId}`,
+    });
+  }
+
+  // Mỗi hồ sơ duyệt chỉ có một quyết định: jobId theo submission chống gửi trùng.
+  async enqueueCampaignDecision(submissionId: string): Promise<void> {
+    const payload: CampaignDecisionEmailJob = { submissionId };
+    await this.queue.add(JOB_SEND_CAMPAIGN_DECISION, payload, {
+      ...emailJobOptions(JOB_SEND_CAMPAIGN_DECISION),
+      jobId: `${JOB_SEND_CAMPAIGN_DECISION}-${submissionId}`,
     });
   }
 }

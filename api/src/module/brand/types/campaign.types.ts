@@ -16,6 +16,7 @@ export type {
   CampaignDeliverableDuration,
   CampaignProductBenefit,
   CampaignAppliedPolicy,
+  CampaignFeedbackItem,
   CampaignIssue,
   CampaignSnapshot,
   CampaignValidationInput,

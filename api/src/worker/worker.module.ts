@@ -19,7 +19,7 @@ import {
 } from '../infra/health/bull.health';
 import { RedisHealthIndicator } from '../infra/health/redis.health';
 import { WorkerHealthController } from '../infra/health/worker-health.controller';
-import { EmailProcessor } from '../infra/email/processors/email.processor';
+import { EmailProcessor } from '../infra/email/email.processor';
 import { KycExpiryService } from '../module/kyc/processors/kyc-expiry.service';
 import { KycMaintenanceProcessor } from '../module/kyc/processors/kyc-maintenance.processor';
 import { StorageGcService } from '../infra/storage/storage-gc.service';

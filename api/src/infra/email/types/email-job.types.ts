@@ -10,6 +10,11 @@ export interface WithdrawalEmailJob {
   withdrawalId: string;
 }
 
+/** Chỉ mang id: processor đọc lại quyết định từ hồ sơ duyệt. */
+export interface CampaignDecisionEmailJob {
+  submissionId: string;
+}
+
 // Không giữ PII; `status` là danh tính lần đổi sinh ra job, không phải trạng thái hiện tại. */
 export interface SendKycStatusJob {
   submissionId: string;

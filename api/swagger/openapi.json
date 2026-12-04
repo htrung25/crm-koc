@@ -2513,6 +2513,7 @@
                 "delete",
                 "approve",
                 "reject",
+                "request_changes",
                 "withdrawal_processing",
                 "withdrawal_release",
                 "withdrawal_complete",
@@ -2820,8 +2821,8 @@
     },
     "/admin/campaign-reviews/{submissionId}/decision": {
       "post": {
-        "description": "Currently supports decision=approve only. Any admin with an allowed IP may approve.",
-        "operationId": "CampaignReviewController_approve",
+        "description": "approve re-checks current policy and locks the budget in escrow. request_changes needs feedbackItems and is limited to 3 rounds per campaign. reject needs reasonCode (feedbackItems too when reasonCode=other). The brand is emailed after commit. Any admin with an allowed IP may decide.",
+        "operationId": "CampaignReviewController_decide",
         "parameters": [
           {
             "name": "submissionId",
@@ -2837,7 +2838,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ApproveCampaignDto"
+                "$ref": "#/components/schemas/CampaignDecisionDto"
               }
             }
           }
@@ -2848,13 +2849,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CampaignApprovedResponseDto"
+                  "$ref": "#/components/schemas/CampaignDecisionResponseDto"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid body or unsupported decision"
+            "description": "Invalid body, field not allowed for the decision, or fieldPath not in the submission"
           },
           "401": {
             "description": "Invalid or expired session"
@@ -2869,7 +2870,7 @@
             "description": "Stale revision/version or already decided"
           },
           "422": {
-            "description": "Current policy or restricted category checklist is not satisfied"
+            "description": "approve: policy/checklist/balance not satisfied. request_changes: feedback empty (7008) or rounds used up (7020). reject: reasonCode missing (7021) or other without feedback (7008)"
           }
         },
         "security": [
@@ -2877,7 +2878,7 @@
             "access-token": []
           }
         ],
-        "summary": "Approve the latest open campaign review against current policy",
+        "summary": "Approve, request changes or reject the latest open review",
         "tags": [
           "Admin-Campaign"
         ]
@@ -8062,6 +8063,7 @@
               "delete",
               "approve",
               "reject",
+              "request_changes",
               "withdrawal_processing",
               "withdrawal_release",
               "withdrawal_complete",
@@ -8496,13 +8498,33 @@
           }
         }
       },
-      "ApproveCampaignDto": {
+      "CampaignFeedbackItemDto": {
+        "type": "object",
+        "properties": {
+          "fieldPath": {
+            "type": "string",
+            "example": "deliverables[0].quantity",
+            "description": "Same path format as the review diff; must exist in the submitted snapshot"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "fieldPath",
+          "message"
+        ]
+      },
+      "CampaignDecisionDto": {
         "type": "object",
         "properties": {
           "decision": {
             "type": "string",
             "enum": [
-              "approve"
+              "approve",
+              "request_changes",
+              "reject"
             ]
           },
           "expectedCampaignVersion": {
@@ -8510,7 +8532,37 @@
             "minimum": 1
           },
           "checklistResult": {
-            "$ref": "#/components/schemas/CampaignApprovalChecklistDto"
+            "description": "approve only",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CampaignApprovalChecklistDto"
+              }
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "policy_block",
+              "permanent",
+              "prohibited_product",
+              "fraud_suspected",
+              "duplicate_campaign",
+              "misleading_claims",
+              "inappropriate_content",
+              "incomplete_information",
+              "invalid_assets",
+              "unclear_usage_rights",
+              "unfair_terms",
+              "other"
+            ],
+            "description": "Required for reject, not allowed otherwise"
+          },
+          "feedbackItems": {
+            "description": "request_changes: at least one. reject: optional, required when reasonCode=other. Not allowed for approve",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignFeedbackItemDto"
+            }
           }
         },
         "required": [
@@ -8518,7 +8570,7 @@
           "expectedCampaignVersion"
         ]
       },
-      "CampaignApprovedResponseDto": {
+      "CampaignDecisionResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -8532,22 +8584,32 @@
           "revisionNumber": {
             "type": "number"
           },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "request_changes",
+              "reject"
+            ]
+          },
           "status": {
             "type": "number",
-            "description": "APPROVED (5)"
+            "description": "APPROVED (5), CHANGES_REQUESTED (3) or REJECTED (4)"
           },
           "version": {
             "type": "number"
           },
           "approvedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "submissionId",
           "revisionNumber",
+          "decision",
           "status",
           "version",
           "approvedAt"

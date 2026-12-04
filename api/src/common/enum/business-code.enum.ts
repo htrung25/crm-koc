@@ -72,6 +72,10 @@ export enum EBusinessCode {
   CREATOR_CRITERIA_NOT_MET = 7018,
   /** Bị từ chối với lý do cấm gửi lại (NON_RESUBMITTABLE_REJECT_REASONS). */
   CAMPAIGN_RESUBMIT_FORBIDDEN = 7019,
+  /** Đã dùng hết MAX_CHANGE_REQUEST_ROUNDS lượt request_changes: chỉ còn approve/reject. */
+  CAMPAIGN_REVIEW_ROUNDS_EXCEEDED = 7020,
+  /** reject thiếu reasonCode. */
+  CAMPAIGN_REJECT_REASON_REQUIRED = 7021,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

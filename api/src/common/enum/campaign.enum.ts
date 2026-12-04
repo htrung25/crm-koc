@@ -37,6 +37,22 @@ export enum EReviewDecision {
   REJECT = 'reject',
 }
 
+/** Lý do admin từ chối campaign; mã nào cấm gửi lại xem NON_RESUBMITTABLE_REJECT_REASONS. */
+export enum ECampaignRejectReason {
+  POLICY_BLOCK = 'policy_block',
+  PERMANENT = 'permanent',
+  PROHIBITED_PRODUCT = 'prohibited_product',
+  FRAUD_SUSPECTED = 'fraud_suspected',
+  DUPLICATE_CAMPAIGN = 'duplicate_campaign',
+  MISLEADING_CLAIMS = 'misleading_claims',
+  INAPPROPRIATE_CONTENT = 'inappropriate_content',
+  INCOMPLETE_INFORMATION = 'incomplete_information',
+  INVALID_ASSETS = 'invalid_assets',
+  UNCLEAR_USAGE_RIGHTS = 'unclear_usage_rights',
+  UNFAIR_TERMS = 'unfair_terms',
+  OTHER = 'other',
+}
+
 export enum EReviewSubmissionStatus {
   OPEN = 'open',
   DECIDED = 'decided',
