@@ -51,6 +51,7 @@ import { Withdrawal } from '../module/payment/entities/withdrawal.entity';
 import { WithdrawalOverdueProcessor } from '../module/payment/processors/withdrawal-overdue.processor';
 import { AdminNotification } from '../module/admin/entities/admin-notification.entity';
 import { AdminNotificationPurgeProcessor } from '../module/admin/processors/admin-notification-purge.processor';
+import { SystemConfigurationModule } from '../module/system-configuration/system-configuration.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -59,6 +60,7 @@ import { AdminNotificationPurgeProcessor } from '../module/admin/processors/admi
     QueueModule,
     TerminusModule,
     KafkaModule,
+    SystemConfigurationModule,
     TypeOrmModule.forFeature([
       KycSubmission,
       KycDocument,

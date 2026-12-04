@@ -42,6 +42,11 @@ export class EmailQueueService {
     withdrawalId: string,
   ): Promise<void> {
     const payload: WithdrawalEmailJob = { withdrawalId };
-    await this.queue.add(job, payload, emailJobOptions(job));
+    // jobId cố định: email tắt thì job bị hoãn, nhắc quá hạn mỗi giờ không
+    // dồn thêm bản trùng cho cùng lệnh.
+    await this.queue.add(job, payload, {
+      ...emailJobOptions(job),
+      jobId: `${job}-${withdrawalId}`,
+    });
   }
 }
