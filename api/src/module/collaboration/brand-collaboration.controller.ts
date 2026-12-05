@@ -77,7 +77,10 @@ export class BrandCollaborationController {
   @ApiForbiddenResponse({ description: 'Not a brand account' })
   @ApiNotFoundResponse({ description: 'Brand or creator profile not found' })
   @ApiConflictResponse({
-    description: 'An open collaboration with this creator already exists',
+    description:
+      'An open collaboration with this creator already exists, or the ' +
+      'creator has a pending application (applicationId in body): approve ' +
+      'it via POST /brand/applications/:id/approve instead',
   })
   @ApiUnprocessableEntityResponse({
     description:
