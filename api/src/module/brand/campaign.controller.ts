@@ -4,6 +4,8 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -226,6 +228,7 @@ export class CampaignController {
   }
 
   @Post(':id/submit')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Submit a campaign for admin review',
     description:
@@ -265,6 +268,7 @@ export class CampaignController {
   }
 
   @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Cancel a campaign',
     description:
@@ -300,6 +304,7 @@ export class CampaignController {
   }
 
   @Post(':id/withdraw')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Withdraw a campaign from admin review',
     description:
@@ -333,6 +338,7 @@ export class CampaignController {
   }
 
   @Post(':id/close-recruitment')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Close recruitment before the application deadline',
     description:
@@ -369,6 +375,7 @@ export class CampaignController {
   }
 
   @Post(':id/complete')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Complete an APPROVED campaign',
     description:

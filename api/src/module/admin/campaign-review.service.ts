@@ -469,7 +469,7 @@ export class CampaignReviewService {
     const has = (row: unknown, field: string) =>
       typeof row === 'object' &&
       row !== null &&
-      field in row &&
+      Object.hasOwn(row, field) &&
       !CAMPAIGN_REVIEW_DIFF_IGNORED_KEYS.includes(field);
     const unknownPaths = (dto.feedbackItems ?? [])
       .map((item) => item.fieldPath)

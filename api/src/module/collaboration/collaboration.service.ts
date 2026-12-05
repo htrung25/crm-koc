@@ -152,6 +152,22 @@ export class CollaborationService {
         'an open collaboration with this creator already exists',
       );
     }
+    // Creator đã ứng tuyển thì brand duyệt hồ sơ, không mời song song: hồ sơ sẽ kẹt rồi bị từ chối sai lý do.
+    const application = await this.applicationRepository.findOne({
+      where: {
+        campaignId: dto.campaignId,
+        creatorId: dto.creatorId,
+        status: ECampaignApplicationStatus.PENDING,
+      },
+      select: { id: true },
+    });
+    if (application) {
+      throw new ConflictException({
+        message:
+          'creator has a pending application to this campaign, approve it instead',
+        applicationId: application.id,
+      });
+    }
 
     // Numeric nhận number, đọc ra lại là chuỗi (D9) nên ép về String.
     const collaboration = this.collaborationRepository.create({
