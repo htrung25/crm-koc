@@ -214,7 +214,15 @@ export class CollaborationService {
   }
 
   async assertSlotAvailable(campaign: Campaign): Promise<void> {
-    const reason = await this.fullReason(campaign);
+    const free = await this.escrowService.freeCents(campaign.id);
+    // Campaign duyệt trước khi có bảng ký quỹ: không có gì để giữ chỗ cho creator.
+    if (free === null) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.ESCROW_INSUFFICIENT,
+        message: 'campaign has no escrow, it cannot take creators',
+      });
+    }
+    const reason = await this.fullReason(campaign, free);
     if (reason) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.CAMPAIGN_FULL,
@@ -225,7 +233,8 @@ export class CollaborationService {
 
   // Vừa đủ suất thì từ chối mọi hồ sơ còn chờ.
   async rejectApplicationsIfFull(campaign: Campaign): Promise<void> {
-    if (!(await this.fullReason(campaign))) return;
+    const free = await this.escrowService.freeCents(campaign.id);
+    if (!(await this.fullReason(campaign, free))) return;
     await this.applicationRepository.update(
       { campaignId: campaign.id, status: ECampaignApplicationStatus.PENDING },
       {
@@ -237,7 +246,10 @@ export class CollaborationService {
   }
 
   // null = còn suất. Suất = collab không CANCELLED; hồ sơ ứng tuyển chưa duyệt không tính.
-  private async fullReason(campaign: Campaign): Promise<string | null> {
+  private async fullReason(
+    campaign: Campaign,
+    free: bigint | null,
+  ): Promise<string | null> {
     const taken = await this.collaborationRepository.count({
       where: {
         campaignId: campaign.id,
@@ -247,8 +259,7 @@ export class CollaborationService {
     if (campaign.creatorCount !== null && taken >= campaign.creatorCount) {
       return `campaign already has ${taken} of ${campaign.creatorCount} creators`;
     }
-    // Chưa có ký quỹ thì để reserve() trả 8200 với lý do đúng.
-    const free = await this.escrowService.freeCents(campaign.id);
+    // Thiếu ký quỹ không tính là đủ người: assertSlotAvailable chặn riêng bằng 8200.
     if (
       free !== null &&
       campaign.cashUnitPrice !== null &&

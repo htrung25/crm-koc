@@ -96,7 +96,7 @@ export class CreatorCampaignController {
   @ApiUnprocessableEntityResponse({
     description:
       'Recruiting not started (7017), deadline passed (7015), campaign full (7016), ' +
-      'or you do not meet its criteria (7018, errors[] lists why)',
+      'campaign has no escrow (8200), or you do not meet its criteria (7018, errors[] lists why)',
   })
   async apply(
     @Request() request: { user: AuthenticatedAccount },
