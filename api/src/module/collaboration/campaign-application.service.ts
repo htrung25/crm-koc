@@ -370,7 +370,10 @@ export class CampaignApplicationService {
         const row = byId.get(c.id);
         const taken = row?.taken ?? 0;
         let remaining = Math.max(0, total - taken);
-        if (row?.free != null && c.cashUnitPrice) {
+        // Không có ký quỹ thì không giữ chỗ được ai: báo hết suất để FE chặn nộp hồ sơ.
+        if (row?.free == null) {
+          remaining = 0;
+        } else if (c.cashUnitPrice) {
           const affordable = toCents(row.free) / toCents(c.cashUnitPrice);
           remaining = Math.min(remaining, Number(affordable));
         }
