@@ -163,6 +163,7 @@ export class CollaborationService {
     });
     if (application) {
       throw new ConflictException({
+        businessCode: EBusinessCode.CREATOR_HAS_PENDING_APPLICATION,
         message:
           'creator has a pending application to this campaign, approve it instead',
         applicationId: application.id,

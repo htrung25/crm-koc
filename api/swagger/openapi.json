@@ -5308,7 +5308,7 @@
             "description": "Brand or creator profile not found"
           },
           "409": {
-            "description": "An open collaboration with this creator already exists, or the creator has a pending application (applicationId in body): approve it via POST /brand/applications/:id/approve instead"
+            "description": "An open collaboration with this creator already exists, or the creator has a pending application (7022, applicationId in body): approve it via POST /brand/applications/:id/approve instead"
           },
           "422": {
             "description": "Campaign is not approved or past its deadline (7001, 7015), price does not match (7005, 7006), campaign is full (7016), or escrow is missing (8200)"
