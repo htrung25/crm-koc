@@ -93,7 +93,7 @@ export class ReviewKycDto {
   @ApiPropertyOptional({
     enum: EKycRejectReason,
     enumName: 'EKycRejectReason',
-    description: 'Bắt buộc khi status = rejected',
+    description: 'Required when status = rejected',
   })
   rejectReason?: EKycRejectReason;
 
@@ -103,7 +103,7 @@ export class ReviewKycDto {
   @ApiPropertyOptional({
     maxLength: 2000,
     description:
-      "Bắt buộc khi rejectReason = 'other', hoặc khi status = more_info",
+      "Required when rejectReason = 'other', or when status = more_info",
   })
   reviewNote?: string;
 

@@ -38,8 +38,15 @@ export class CampaignApplicationDto {
   @ApiProperty({
     nullable: true,
     type: String,
+    description: 'Note from the brand when rejecting',
+  })
+  rejectNote: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
     format: 'uuid',
-    description: 'Collab ACTIVE tạo ra khi brand duyệt',
+    description: 'ACTIVE collaboration created when the brand approves',
   })
   collaborationId: string | null;
 
@@ -56,13 +63,15 @@ export class CampaignSlotsDto {
 
   @ApiProperty({
     example: 2,
-    description: 'Collab không CANCELLED (lời mời đang chờ + hồ sơ đã duyệt)',
+    description:
+      'Non-CANCELLED collaborations (pending invitations + approved applications)',
   })
   taken: number;
 
   @ApiProperty({
     example: 1,
-    description: '0 thì FE chặn vào trang nộp hồ sơ; đã tính cả ký quỹ trống',
+    description:
+      '0 means the FE blocks the apply page; already accounts for free escrow',
   })
   remaining: number;
 }

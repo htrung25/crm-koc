@@ -51,7 +51,8 @@ export class UpdateAdminUserDto {
   @ApiPropertyOptional({
     example: '203.0.113.1,10.0.0.0/24',
     maxLength: 2000,
-    description: 'CSV các IP/CIDR. Ghi đè toàn bộ. Rỗng = cho phép mọi IP.',
+    description:
+      'CSV of IPs/CIDRs. Replaces the whole list. Empty = allow any IP.',
   })
   ipWhitelist?: string;
 
@@ -59,7 +60,7 @@ export class UpdateAdminUserDto {
   @IsBoolean()
   @ApiPropertyOptional({
     default: false,
-    description: 'Bỏ qua kiểm tra tự khoá khi tự sửa whitelist của mình.',
+    description: 'Skip the self-lockout check when editing your own whitelist.',
   })
   acknowledgeSelfLockout?: boolean;
 }

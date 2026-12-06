@@ -51,6 +51,9 @@ export class CampaignApplication {
   @Column({ type: 'smallint', nullable: true })
   rejectReason: ECampaignApplicationRejectReason | null;
 
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  rejectNote: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   collaborationId: string | null;
 

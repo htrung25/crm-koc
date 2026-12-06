@@ -24,6 +24,7 @@ export const APPLICATION_LIST_FIELDS = [
   'status',
   'message',
   'rejectReason',
+  'rejectNote',
   'collaborationId',
   'decidedAt',
   'createdAt',

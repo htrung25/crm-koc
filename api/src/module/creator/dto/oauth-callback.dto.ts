@@ -5,12 +5,12 @@ export class SocialOAuthCallbackDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(2048)
-  @ApiProperty({ description: 'Authorization code do nền tảng trả về' })
+  @ApiProperty({ description: 'Authorization code returned by the platform' })
   code!: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  @ApiProperty({ description: 'Giá trị state của lần chuyển hướng đi' })
+  @ApiProperty({ description: 'State value from the outgoing redirect' })
   state!: string;
 }
