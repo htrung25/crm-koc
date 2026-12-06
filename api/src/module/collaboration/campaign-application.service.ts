@@ -35,6 +35,7 @@ import {
   APPLICATION_STATUS_LABEL,
   OPEN_CAMPAIGN_DETAIL_FIELDS,
   OPEN_CAMPAIGN_LIST_FIELDS,
+  REAPPLY_COOLDOWN_HOURS,
 } from './constants/campaign-application.constants';
 import { OPEN_STATUSES } from './constants/collaboration.constants';
 import { ApplyCampaignDto } from './dto/apply-campaign.dto';
@@ -174,6 +175,7 @@ export class CampaignApplicationService {
       });
     }
     this.collaborationService.assertBeforeDeadline(campaign);
+    await this.assertReapplyCooldown(campaignId, creatorId);
     await this.collaborationService.assertSlotAvailable(campaign);
 
     const issues = await this.collaborationService.creatorCriteriaWarnings(
@@ -204,6 +206,33 @@ export class CampaignApplicationService {
         );
       }
       throw error;
+    }
+  }
+
+  private async assertReapplyCooldown(
+    campaignId: string,
+    creatorId: string,
+  ): Promise<void> {
+    const rejected = await this.applicationRepository.findOne({
+      where: {
+        campaignId,
+        creatorId,
+        status: ECampaignApplicationStatus.REJECTED,
+        rejectReason: ECampaignApplicationRejectReason.BY_BRAND,
+      },
+      order: { decidedAt: 'DESC' },
+      select: { decidedAt: true },
+    });
+    if (!rejected?.decidedAt) return;
+    const retryAt = new Date(
+      rejected.decidedAt.getTime() + REAPPLY_COOLDOWN_HOURS * 3_600_000,
+    );
+    if (retryAt > new Date()) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_REAPPLY_COOLDOWN,
+        message: `the brand rejected your application, you can apply again after ${retryAt.toISOString()}`,
+        retryAt,
+      });
     }
   }
 
