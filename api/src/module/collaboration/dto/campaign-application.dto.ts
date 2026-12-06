@@ -38,6 +38,13 @@ export class CampaignApplicationDto {
   @ApiProperty({
     nullable: true,
     type: String,
+    description: 'Note from the brand when rejecting',
+  })
+  rejectNote: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
     format: 'uuid',
     description: 'Collab ACTIVE tạo ra khi brand duyệt',
   })

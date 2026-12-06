@@ -6317,6 +6317,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectApplicationDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -6327,6 +6337,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "rejectNote is not a string, is longer than 1000, or the body has unknown fields"
           },
           "404": {
             "description": "Application not found, or not yours"
@@ -9955,6 +9968,11 @@
               }
             ]
           },
+          "rejectNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Note from the brand when rejecting"
+          },
           "collaborationId": {
             "type": "string",
             "nullable": true,
@@ -9978,10 +9996,21 @@
           "status",
           "message",
           "rejectReason",
+          "rejectNote",
           "collaborationId",
           "decidedAt",
           "createdAt"
         ]
+      },
+      "RejectApplicationDto": {
+        "type": "object",
+        "properties": {
+          "rejectNote": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Rejection reason, visible to the creator"
+          }
+        }
       },
       "ECreatorContent": {
         "type": "string",

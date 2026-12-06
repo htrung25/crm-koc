@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -32,6 +33,7 @@ import { CampaignApplicationService } from './campaign-application.service';
 import { CampaignApplicationDto } from './dto/campaign-application.dto';
 import { CampaignApplicationFilterDto } from './dto/campaign-application-filter.dto';
 import { CollaborationDto } from './dto/collaboration.dto';
+import { RejectApplicationDto } from './dto/reject-application.dto';
 
 @ApiTags('Campaign Application')
 @ApiBearerAuth('access-token')
@@ -93,11 +95,16 @@ export class BrandCampaignApplicationController {
   @ApiOperation({ summary: 'Reject a pending application' })
   @ApiOkResponse({ type: CampaignApplicationDto })
   @ApiNotFoundResponse({ description: 'Application not found, or not yours' })
+  @ApiBadRequestResponse({
+    description:
+      'rejectNote is not a string, is longer than 1000, or the body has unknown fields',
+  })
   @ApiConflictResponse({ description: 'Application is no longer pending' })
   async reject(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: RejectApplicationDto,
   ) {
-    return this.applicationService.reject(request.user.id, id);
+    return this.applicationService.reject(request.user.id, id, body.rejectNote);
   }
 }

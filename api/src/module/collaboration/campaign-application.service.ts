@@ -348,13 +348,18 @@ export class CampaignApplicationService {
     return saved;
   }
 
-  async reject(brandId: string, id: string): Promise<CampaignApplication> {
+  async reject(
+    brandId: string,
+    id: string,
+    rejectNote?: string,
+  ): Promise<CampaignApplication> {
     const result = await this.applicationRepository
       .createQueryBuilder()
       .update(CampaignApplication)
       .set({
         status: ECampaignApplicationStatus.REJECTED,
         rejectReason: ECampaignApplicationRejectReason.BY_BRAND,
+        rejectNote: rejectNote?.trim() || null,
         decidedAt: () => 'now()',
       })
       .where('id = :id AND status = :pending', {
