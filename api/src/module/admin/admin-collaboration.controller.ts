@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -76,6 +78,7 @@ export class AdminCollaborationController {
   }
 
   @Post('/:id/resolve')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Resolve a disputed collaboration',
     description:

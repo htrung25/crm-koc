@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -134,6 +136,7 @@ export class BrandCollaborationController {
   }
 
   @Post('/:id/price-proposal')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Propose a new price while the collaboration is pending',
     description:
@@ -157,6 +160,7 @@ export class BrandCollaborationController {
   }
 
   @Post('/:id/price-proposal/accept')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Accept the creator's proposed price",
     description:

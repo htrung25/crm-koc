@@ -103,6 +103,7 @@ export class AdminProfileController {
   }
 
   @Post('/me/avatar')
+  @HttpCode(HttpStatus.OK)
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload your own admin avatar to R2' })

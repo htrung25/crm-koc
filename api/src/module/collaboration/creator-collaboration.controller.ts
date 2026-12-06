@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -96,6 +98,7 @@ export class CreatorCollaborationController {
   }
 
   @Post('/:id/price-proposal')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Propose a new price while the collaboration is pending',
     description:
@@ -119,6 +122,7 @@ export class CreatorCollaborationController {
   }
 
   @Post('/:id/price-proposal/accept')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Accept the brand's proposed price" })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
