@@ -14,6 +14,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
@@ -93,6 +94,7 @@ export class BrandCampaignApplicationController {
   @Post('applications/:id/reject')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a pending application' })
+  @ApiBody({ type: RejectApplicationDto, required: false })
   @ApiOkResponse({ type: CampaignApplicationDto })
   @ApiNotFoundResponse({ description: 'Application not found, or not yours' })
   @ApiBadRequestResponse({
