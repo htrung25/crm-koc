@@ -1921,7 +1921,7 @@
             "name": "emailVerified",
             "required": false,
             "in": "query",
-            "description": "true = email đã xác minh, false = chưa",
+            "description": "true = email verified, false = not verified",
             "schema": {
               "type": "boolean"
             }
@@ -2173,7 +2173,7 @@
             "name": "emailVerified",
             "required": false,
             "in": "query",
-            "description": "true = email đã xác minh, false = chưa",
+            "description": "true = email verified, false = not verified",
             "schema": {
               "type": "boolean"
             }
@@ -7026,11 +7026,11 @@
         "properties": {
           "accessToken": {
             "type": "string",
-            "description": "Sống ngắn (15 phút), dùng cho request thường"
+            "description": "Short-lived (15 minutes), used for regular requests"
           },
           "refreshToken": {
             "type": "string",
-            "description": "Dùng để lấy cặp token mới qua POST /refresh. Xoay vòng mỗi lần dùng."
+            "description": "Used to get a new token pair via POST /refresh. Rotated on every use."
           },
           "account": {
             "$ref": "#/components/schemas/AuthDto"
@@ -7162,7 +7162,7 @@
         "properties": {
           "refreshToken": {
             "type": "string",
-            "description": "Refresh token nhận được khi đăng nhập",
+            "description": "Refresh token received at login",
             "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
           }
         },
@@ -7175,11 +7175,11 @@
         "properties": {
           "accessToken": {
             "type": "string",
-            "description": "Sống ngắn, dùng cho mọi request thường"
+            "description": "Short-lived, used for all regular requests"
           },
           "refreshToken": {
             "type": "string",
-            "description": "Token mới; token cũ lập tức vô hiệu. Client PHẢI thay thế token đang giữ."
+            "description": "New token; the old one is invalidated immediately. The client MUST replace the token it holds."
           }
         },
         "required": [
@@ -7206,7 +7206,7 @@
               "brand",
               "creator"
             ],
-            "description": "Vai trò đang hoạt động. Đổi qua lại được; hồ sơ của vai trò cũ giữ nguyên."
+            "description": "Active role. Can be switched back and forth; the previous role profile is kept."
           }
         }
       },
@@ -7314,7 +7314,7 @@
               "brand",
               "creator"
             ],
-            "description": "Bên đã đề xuất; bên còn lại mới được chấp nhận"
+            "description": "Side that proposed; only the other side can accept"
           },
           "startedAt": {
             "format": "date-time",
@@ -7632,7 +7632,7 @@
             "type": "string",
             "nullable": true,
             "example": "203.0.113.1,10.0.0.0/24",
-            "description": "null hoặc rỗng = cho phép truy cập từ mọi IP"
+            "description": "null or empty = access allowed from any IP"
           },
           "adminRole": {
             "allOf": [
@@ -7694,12 +7694,12 @@
             "type": "string",
             "example": "203.0.113.1,10.0.0.0/24",
             "maxLength": 2000,
-            "description": "CSV các IP/CIDR. Ghi đè toàn bộ. Rỗng = cho phép mọi IP."
+            "description": "CSV of IPs/CIDRs. Replaces the whole list. Empty = allow any IP."
           },
           "acknowledgeSelfLockout": {
             "type": "boolean",
             "default": false,
-            "description": "Bỏ qua kiểm tra tự khoá khi tự sửa whitelist của mình."
+            "description": "Skip the self-lockout check when editing your own whitelist."
           }
         }
       },
@@ -7766,7 +7766,7 @@
         "properties": {
           "oldPassword": {
             "type": "string",
-            "description": "Mật khẩu hiện tại, dùng để xác thực lại"
+            "description": "Current password, used to re-authenticate"
           },
           "newPassword": {
             "type": "string",
@@ -7963,7 +7963,7 @@
           },
           "value": {
             "type": "string",
-            "description": "Luôn là chuỗi; đọc theo type"
+            "description": "Always a string; parse it by type"
           },
           "type": {
             "allOf": [
@@ -8017,7 +8017,7 @@
           "value": {
             "type": "string",
             "example": "false",
-            "description": "Luôn gửi dạng chuỗi"
+            "description": "Always sent as a string"
           }
         },
         "required": [
@@ -9641,7 +9641,7 @@
             ]
           },
           "rejectReason": {
-            "description": "Bắt buộc khi status = rejected",
+            "description": "Required when status = rejected",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EKycRejectReason"
@@ -9651,7 +9651,7 @@
           "reviewNote": {
             "type": "string",
             "maxLength": 2000,
-            "description": "Bắt buộc khi rejectReason = 'other', hoặc khi status = more_info"
+            "description": "Required when rejectReason = 'other', or when status = more_info"
           },
           "fullName": {
             "type": "string",
@@ -9800,12 +9800,12 @@
           "taken": {
             "type": "number",
             "example": 2,
-            "description": "Collab không CANCELLED (lời mời đang chờ + hồ sơ đã duyệt)"
+            "description": "Non-CANCELLED collaborations (pending invitations + approved applications)"
           },
           "remaining": {
             "type": "number",
             "example": 1,
-            "description": "0 thì FE chặn vào trang nộp hồ sơ; đã tính cả ký quỹ trống"
+            "description": "0 means the FE blocks the apply page; already accounts for free escrow"
           }
         },
         "required": [
@@ -9913,7 +9913,7 @@
           "message": {
             "type": "string",
             "maxLength": 2000,
-            "description": "Lời giới thiệu gửi brand"
+            "description": "Introduction message to the brand"
           }
         }
       },
@@ -9977,7 +9977,7 @@
             "type": "string",
             "nullable": true,
             "format": "uuid",
-            "description": "Collab ACTIVE tạo ra khi brand duyệt"
+            "description": "ACTIVE collaboration created when the brand approves"
           },
           "decidedAt": {
             "format": "date-time",
@@ -10243,7 +10243,7 @@
           },
           "followerCount": {
             "type": "string",
-            "description": "bigint nên driver trả về chuỗi"
+            "description": "bigint, so the driver returns a string"
           },
           "followingCount": {
             "type": "string"
@@ -10304,11 +10304,11 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "Authorization code do nền tảng trả về"
+            "description": "Authorization code returned by the platform"
           },
           "state": {
             "type": "string",
-            "description": "Giá trị state của lần chuyển hướng đi"
+            "description": "State value from the outgoing redirect"
           }
         },
         "required": [

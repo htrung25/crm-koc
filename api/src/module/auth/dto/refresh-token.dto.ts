@@ -8,19 +8,19 @@ export class RefreshTokenDto {
   // Có nó thì chuỗi rác bị chặn ngay ở pipe, không phải đi tới tận Redis.
   @IsJWT()
   @ApiProperty({
-    description: 'Refresh token nhận được khi đăng nhập',
+    description: 'Refresh token received at login',
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
   })
   refreshToken: string;
 }
 
 export class TokenPairResponseDto {
-  @ApiProperty({ description: 'Sống ngắn, dùng cho mọi request thường' })
+  @ApiProperty({ description: 'Short-lived, used for all regular requests' })
   accessToken: string;
 
   @ApiProperty({
     description:
-      'Token mới; token cũ lập tức vô hiệu. Client PHẢI thay thế token đang giữ.',
+      'New token; the old one is invalidated immediately. The client MUST replace the token it holds.',
   })
   refreshToken: string;
 }

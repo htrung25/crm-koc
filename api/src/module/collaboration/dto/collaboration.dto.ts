@@ -31,7 +31,7 @@ export class CollaborationDto {
   @ApiProperty({
     nullable: true,
     enum: [ERole.BRAND, ERole.CREATOR],
-    description: 'Bên đã đề xuất; bên còn lại mới được chấp nhận',
+    description: 'Side that proposed; only the other side can accept',
   })
   proposedBy: ERole.BRAND | ERole.CREATOR | null;
 

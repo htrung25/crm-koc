@@ -26,7 +26,7 @@ export class SocialConnectionDto {
   @ApiProperty({ nullable: true, type: String })
   avatarUrl!: string | null;
 
-  @ApiProperty({ description: 'bigint nên driver trả về chuỗi' })
+  @ApiProperty({ description: 'bigint, so the driver returns a string' })
   followerCount!: string;
 
   @ApiProperty()

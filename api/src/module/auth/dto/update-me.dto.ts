@@ -29,7 +29,7 @@ export class UpdateMeDto {
   @ApiPropertyOptional({
     enum: SELF_ASSIGNABLE_ROLES,
     description:
-      'Vai trò đang hoạt động. Đổi qua lại được; hồ sơ của vai trò cũ giữ nguyên.',
+      'Active role. Can be switched back and forth; the previous role profile is kept.',
   })
   accountRole?: (typeof SELF_ASSIGNABLE_ROLES)[number];
 }

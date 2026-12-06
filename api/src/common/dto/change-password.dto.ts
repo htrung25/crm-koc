@@ -4,7 +4,7 @@ import { PASSWORD_REGEX, PASSWORD_REGEX_MESSAGE } from '../util/account.util';
 
 export class ChangePasswordDto {
   @IsString()
-  @ApiProperty({ description: 'Mật khẩu hiện tại, dùng để xác thực lại' })
+  @ApiProperty({ description: 'Current password, used to re-authenticate' })
   oldPassword: string;
 
   @IsString()

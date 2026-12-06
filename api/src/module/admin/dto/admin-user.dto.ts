@@ -48,7 +48,7 @@ export class AdminUserDto {
     nullable: true,
     type: String,
     example: '203.0.113.1,10.0.0.0/24',
-    description: 'null hoặc rỗng = cho phép truy cập từ mọi IP',
+    description: 'null or empty = access allowed from any IP',
   })
   ipWhitelist: string | null;
 

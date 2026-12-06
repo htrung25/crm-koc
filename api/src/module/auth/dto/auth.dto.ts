@@ -45,12 +45,14 @@ export class RegisterResponseDto extends AuthDto {
 }
 
 export class LoginResponseDto {
-  @ApiProperty({ description: 'Sống ngắn (15 phút), dùng cho request thường' })
+  @ApiProperty({
+    description: 'Short-lived (15 minutes), used for regular requests',
+  })
   accessToken: string;
 
   @ApiProperty({
     description:
-      'Dùng để lấy cặp token mới qua POST /refresh. Xoay vòng mỗi lần dùng.',
+      'Used to get a new token pair via POST /refresh. Rotated on every use.',
   })
   refreshToken: string;
 

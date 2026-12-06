@@ -61,7 +61,7 @@ export class AccountFilterDto extends PaginationDto {
   @IsBoolean()
   @ApiPropertyOptional({
     type: Boolean,
-    description: 'true = email đã xác minh, false = chưa',
+    description: 'true = email verified, false = not verified',
   })
   emailVerified?: boolean;
 

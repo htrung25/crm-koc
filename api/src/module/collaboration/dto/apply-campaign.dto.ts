@@ -7,7 +7,7 @@ export class ApplyCampaignDto {
   @MaxLength(2000)
   @ApiPropertyOptional({
     maxLength: 2000,
-    description: 'Lời giới thiệu gửi brand',
+    description: 'Introduction message to the brand',
   })
   message?: string;
 }

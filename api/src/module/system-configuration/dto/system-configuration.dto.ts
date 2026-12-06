@@ -23,7 +23,7 @@ export class UpdateSystemConfigurationItemDto {
   // Luôn là chuỗi, kể cả với số và boolean: cột value là text, và service đối
   // chiếu chuỗi này với `type` đã lưu để biết nó hợp lệ hay không.
   @IsString()
-  @ApiProperty({ example: 'false', description: 'Luôn gửi dạng chuỗi' })
+  @ApiProperty({ example: 'false', description: 'Always sent as a string' })
   value: string;
 }
 
@@ -42,7 +42,7 @@ export class SystemConfigurationDto {
   @ApiProperty({ maxLength: 128 })
   key: string;
 
-  @ApiProperty({ description: 'Luôn là chuỗi; đọc theo type' })
+  @ApiProperty({ description: 'Always a string; parse it by type' })
   value: string;
 
   @ApiProperty({ enum: ESystemConfig, enumName: 'ESystemConfig' })
