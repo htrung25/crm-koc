@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -174,6 +176,7 @@ export class KycController {
   }
 
   @Post('/me/submit')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Send your submission of one tier to the review queue',
   })
