@@ -81,7 +81,7 @@ export class BrandCollaborationController {
   @ApiConflictResponse({
     description:
       'An open collaboration with this creator already exists, or the ' +
-      'creator has a pending application (applicationId in body): approve ' +
+      'creator has a pending application (7022, applicationId in body): approve ' +
       'it via POST /brand/applications/:id/approve instead',
   })
   @ApiUnprocessableEntityResponse({

@@ -76,6 +76,8 @@ export enum EBusinessCode {
   CAMPAIGN_REVIEW_ROUNDS_EXCEEDED = 7020,
   /** reject thiếu reasonCode. */
   CAMPAIGN_REJECT_REASON_REQUIRED = 7021,
+  /** Mời creator đang có hồ sơ ứng tuyển chờ: duyệt hồ sơ (applicationId) thay vì mời. */
+  CREATOR_HAS_PENDING_APPLICATION = 7022,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
