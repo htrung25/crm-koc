@@ -6036,7 +6036,7 @@
             "description": "You already have a pending application or an open collaboration in this campaign"
           },
           "422": {
-            "description": "Recruiting not started (7017), deadline passed (7015), campaign full (7016), campaign has no escrow (8200), or you do not meet its criteria (7018, errors[] lists why)"
+            "description": "Recruiting not started (7017), deadline passed (7015), campaign full (7016), rejected by the brand less than 72h ago (7023, retryAt in body), campaign has no escrow (8200), or you do not meet its criteria (7018, errors[] lists why)"
           }
         },
         "security": [

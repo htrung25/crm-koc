@@ -32,6 +32,7 @@ import { Roles } from '../../security/roles.decorator';
 import { RolesGuard } from '../../security/roles.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignApplicationService } from './campaign-application.service';
+import { REAPPLY_COOLDOWN_HOURS } from './constants/campaign-application.constants';
 import { ApplyCampaignDto } from './dto/apply-campaign.dto';
 import {
   CampaignApplicationDto,
@@ -96,6 +97,7 @@ export class CreatorCampaignController {
   @ApiUnprocessableEntityResponse({
     description:
       'Recruiting not started (7017), deadline passed (7015), campaign full (7016), ' +
+      `rejected by the brand less than ${REAPPLY_COOLDOWN_HOURS}h ago (7023, retryAt in body), ` +
       'campaign has no escrow (8200), or you do not meet its criteria (7018, errors[] lists why)',
   })
   async apply(

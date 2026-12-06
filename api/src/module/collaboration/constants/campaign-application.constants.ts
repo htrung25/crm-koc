@@ -11,6 +11,9 @@ export const APPLICATION_STATUS_LABEL: Record<
   [ECampaignApplicationStatus.WITHDRAWN]: 'withdrawn',
 };
 
+// Brand từ chối (BY_BRAND) => creator chờ đủ time mới được nộp lại cùng campaign.
+export const REAPPLY_COOLDOWN_HOURS = 72;
+
 export const APPLICATION_STATUS_MESSAGE =
   'status must be 1 (pending), 2 (approved), 3 (rejected) or 4 (withdrawn)';
 

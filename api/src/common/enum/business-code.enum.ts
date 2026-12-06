@@ -78,6 +78,8 @@ export enum EBusinessCode {
   CAMPAIGN_REJECT_REASON_REQUIRED = 7021,
   /** Mời creator đang có hồ sơ ứng tuyển chờ: duyệt hồ sơ (applicationId) thay vì mời. */
   CREATOR_HAS_PENDING_APPLICATION = 7022,
+  /** Bị brand từ chối chưa đủ REAPPLY_COOLDOWN_HOURS: chưa được nộp lại hồ sơ. */
+  CAMPAIGN_REAPPLY_COOLDOWN = 7023,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
