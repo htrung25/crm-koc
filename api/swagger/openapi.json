@@ -3255,7 +3255,7 @@
         ]
       },
       "patch": {
-        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent. The response adds warnings[]: what is still missing before submit, always with HTTP 200.",
+        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent. The response adds warnings[]: what is still missing before submit, always with HTTP 200. APPROVED campaign: non-core fields (title, keyMessage, sellingPoints, requiredHashtags, requiredMentions, requiredLinks, creatorAudienceNote, wizardStep) are edited in place; any other field needs ?revise=true, which moves the campaign back to DRAFT and refunds its escrow.",
         "operationId": "CampaignController_update",
         "parameters": [
           {
@@ -3273,6 +3273,15 @@
             "description": "Version the client holds, to guard against lost updates",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "name": "revise",
+            "required": false,
+            "in": "query",
+            "description": "Confirm editing core fields of an APPROVED campaign: it goes back to DRAFT and must be submitted again",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -3297,6 +3306,9 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid body or expectedVersion, or revise=true without any core field"
+          },
           "401": {
             "description": "Missing, invalid or expired token"
           },
@@ -3307,10 +3319,10 @@
             "description": "Campaign does not exist"
           },
           "409": {
-            "description": "Version has changed"
+            "description": "Version has changed (7000), or revise=true on a campaign that is not APPROVED (7001)"
           },
           "422": {
-            "description": "Campaign is in a state that cannot be edited"
+            "description": "Campaign is in a state that cannot be edited (7001), core fields of an APPROVED campaign sent without revise=true (7011, errors[] lists every field), or revise=true while the campaign already has collaborations or pending applications (7024)"
           }
         },
         "security": [

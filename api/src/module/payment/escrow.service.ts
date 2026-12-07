@@ -49,7 +49,17 @@ export class EscrowService {
       .returning('campaign_id')
       .execute();
     if ((inserted.raw as unknown[]).length === 0) {
-      return;
+      // Revise đã đóng và hoàn hết ký quỹ: duyệt lại thì khoá theo ngân sách mới.
+      const reopened = await this.escrowRepository
+        .createQueryBuilder()
+        .update(Escrow)
+        .set({ heldAmount: amount, closedAt: null })
+        .where(
+          'campaign_id = :campaignId AND closed_at IS NOT NULL AND held_amount = 0 AND reserved_amount = 0',
+          { campaignId },
+        )
+        .execute();
+      if (!reopened.affected) return;
     }
     if (!(await this.walletService.debit(brandId, amount, campaignId))) {
       throw this.insufficientBalance(amount);

@@ -8,7 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../common/enum/campaign.enum';
 import {
   ALL_CAMPAIGN_STATUSES,
+  CAMPAIGN_REASON_CORE_REVISION,
   CAMPAIGN_REASON_RECRUITMENT_CLOSED,
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITIONS,
@@ -147,6 +148,64 @@ export class CampaignTransitionService {
     });
     await this.appendHistory(input, campaign);
     await this.cancelPendingCollaborations(campaignId);
+    await this.escrowService.close(campaignId);
+    return campaign;
+  }
+
+  @Transactional()
+  async revise(
+    brandId: string,
+    campaignId: string,
+    expectedVersion: number,
+    patch: CampaignTransitionPatch,
+  ): Promise<Campaign> {
+    const input: CampaignTransitionInput = {
+      campaignId,
+      brandId,
+      expectedVersion,
+      expectedStatus: ECampaignStatus.APPROVED,
+      next: ECampaignStatus.DRAFT,
+      actor: { type: ECampaignActorType.BRAND, id: brandId },
+      reasonCode: CAMPAIGN_REASON_CORE_REVISION,
+      patch,
+    };
+
+    // Mời / duyệt hồ sơ cũng khoá dòng campaign nên không chen collab vào giữa được.
+    const current = await this.campaignRepository.findOne({
+      where: { id: campaignId, brandId },
+      select: { id: true, status: true, version: true },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!current) {
+      throw new NotFoundException('campaign does not exist');
+    }
+    if (current.status !== ECampaignStatus.APPROVED) {
+      throw new ConflictException({
+        businessCode: EBusinessCode.CAMPAIGN_INVALID_TRANSITION,
+        message: `campaign is ${CAMPAIGN_STATUS_LABEL[current.status]}, only approved campaigns can be revised`,
+        status: current.status,
+        version: current.version,
+      });
+    }
+
+    const [collaborations, applications] = await Promise.all([
+      this.collaborationRepository.count({
+        where: { campaignId, status: Not(ECollaborationStatus.CANCELLED) },
+      }),
+      this.applicationRepository.count({
+        where: { campaignId, status: ECampaignApplicationStatus.PENDING },
+      }),
+    ]);
+    if (collaborations || applications) {
+      throw new UnprocessableEntityException({
+        businessCode: EBusinessCode.CAMPAIGN_HAS_CREATORS,
+        message: 'campaign already has creators, core fields cannot be revised',
+        collaborations,
+        applications,
+      });
+    }
+
+    const campaign = await this.apply(input);
     await this.escrowService.close(campaignId);
     return campaign;
   }
