@@ -17,6 +17,7 @@ export const JOB_SEND_WITHDRAWAL_OVERDUE = 'send-withdrawal-overdue';
 export const JOB_SEND_CAMPAIGN_DECISION = 'send-campaign-decision';
 export const JOB_REMIND_OVERDUE_WITHDRAWALS = 'remind-overdue-withdrawals';
 export const JOB_PURGE_ADMIN_NOTIFICATIONS = 'purge-admin-notifications';
+export const JOB_RECONCILE_DECISION_EMAILS = 'reconcile-decision-emails';
 
 /** Id cố định cho scheduler: worker restart không nhân bản lịch. */
 export const SCHEDULER_SWEEP = 'storage-sweep';
@@ -26,3 +27,5 @@ export const SCHEDULER_CLOSE_EXPIRED_ESCROWS = 'campaign-close-expired-escrows';
 export const SCHEDULER_REMIND_OVERDUE_WITHDRAWALS =
   'payment-remind-overdue-withdrawals';
 export const SCHEDULER_PURGE_ADMIN_NOTIFICATIONS = 'admin-purge-notifications';
+export const SCHEDULER_RECONCILE_DECISION_EMAILS =
+  'email-reconcile-decision-emails';

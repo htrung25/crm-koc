@@ -76,6 +76,9 @@ export class CampaignReviewSubmission {
   @Column({ type: 'jsonb', nullable: true })
   feedbackItems: CampaignFeedbackItem[] | null;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  notifiedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }

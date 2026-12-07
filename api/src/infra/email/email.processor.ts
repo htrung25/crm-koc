@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DelayedError, type Job } from 'bullmq';
-import { Raw, Repository } from 'typeorm';
+import { DelayedError, type Job, Queue } from 'bullmq';
+import { IsNull, Raw, Repository } from 'typeorm';
 import { EmailService } from './email.service';
+import { EmailQueueService } from './email-queue.service';
+import { repeatableJobOptions } from '../queue/job-options';
 import { EKycRejectReason } from '../../common/enum/kyc.enum';
 import { AuthEntity } from '../../module/auth/entities/auth.entity';
 import {
@@ -16,12 +18,14 @@ import { KycSubmission } from '../../module/kyc/entities/kyc-submission.entity';
 import { OtpService } from '../../security/otp.service';
 import { SystemConfigurationService } from '../../module/system-configuration/system-configuration.service';
 import {
+  JOB_RECONCILE_DECISION_EMAILS,
   JOB_SEND_CAMPAIGN_DECISION,
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
   JOB_SEND_WITHDRAWAL_OVERDUE,
   JOB_SEND_WITHDRAWAL_REJECTED,
   QUEUE_EMAIL,
+  SCHEDULER_RECONCILE_DECISION_EMAILS,
 } from '../queue/queue-names';
 import type {
   CampaignDecisionEmailJob,
@@ -49,9 +53,15 @@ const EMAIL_PROCESSOR_CONCURRENCY = 5;
 const KYC_NOTIFICATION_LEASE_SECONDS = 60;
 // Email hệ thống đang tắt: hoãn job, cứ chừng này lại kiểm lại công tắc.
 const EMAIL_PAUSED_RECHECK_MS = 5 * 60_000;
+// Bỏ qua quyết định còn mới: job gốc có thể đang chạy hoặc chờ retry.
+const DECISION_EMAIL_GRACE_MINUTES = 5;
+const DECISION_EMAIL_RECONCILE_BATCH = 200;
 
 @Processor(QUEUE_EMAIL, { concurrency: EMAIL_PROCESSOR_CONCURRENCY })
-export class EmailProcessor extends WorkerHost {
+export class EmailProcessor
+  extends WorkerHost
+  implements OnApplicationBootstrap
+{
   private readonly logger = new Logger(EmailProcessor.name);
   private readonly otpTtlSeconds: number;
 
@@ -68,16 +78,32 @@ export class EmailProcessor extends WorkerHost {
     private readonly systemConfig: SystemConfigurationService,
     @InjectRepository(CampaignReviewSubmission)
     private readonly reviewRepository: Repository<CampaignReviewSubmission>,
+    private readonly emailQueue: EmailQueueService,
+    @InjectQueue(QUEUE_EMAIL) private readonly queue: Queue,
   ) {
     super();
     this.otpTtlSeconds = Number(configService.get('OTP_TTL_SECONDS', 300));
   }
 
+  /** upsert nên worker restart bao nhiêu lần cũng không nhân bản lịch. */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.queue.upsertJobScheduler(
+      SCHEDULER_RECONCILE_DECISION_EMAILS,
+      { pattern: '*/10 * * * *' },
+      { name: JOB_RECONCILE_DECISION_EMAILS, opts: repeatableJobOptions() },
+    );
+  }
+
   async process(job: Job, token?: string): Promise<void> {
     // OTP luôn gửi. KYC bỏ qua trước khi claim: reconcile gửi bù vì notifiedAt
-    // còn null. Mail khác không có reconcile nên hoãn job, không tốn attempt.
+    // còn null. Mail khác hoãn job, không tốn attempt; reconcile cũng nghỉ.
     if (job.name !== JOB_SEND_OTP && !(await this.systemEmailsActive())) {
-      if (job.name === JOB_SEND_KYC_STATUS) return;
+      if (
+        job.name === JOB_SEND_KYC_STATUS ||
+        job.name === JOB_RECONCILE_DECISION_EMAILS
+      ) {
+        return;
+      }
       await job.moveToDelayed(Date.now() + EMAIL_PAUSED_RECHECK_MS, token);
       throw new DelayedError();
     }
@@ -93,6 +119,8 @@ export class EmailProcessor extends WorkerHost {
         return this.sendWithdrawalOverdue(job);
       case JOB_SEND_CAMPAIGN_DECISION:
         return this.sendCampaignDecision(job);
+      case JOB_RECONCILE_DECISION_EMAILS:
+        return this.reconcileDecisionEmails();
       default:
         this.logger.warn(`unrecognized email job: ${job.name}`);
     }
@@ -231,34 +259,47 @@ export class EmailProcessor extends WorkerHost {
     const withdrawal = await this.withdrawalRepository.findOneBy({
       id: withdrawalId,
       status: EWithdrawalStatus.REJECTED,
+      rejectNotifiedAt: IsNull(),
     });
-    if (!withdrawal?.rejectReason) return;
+    if (!withdrawal) return;
 
     const account = await this.accountRepository.findOne({
       where: { id: withdrawal.accountId },
       select: { email: true, name: true },
     });
-    if (!account?.email) {
-      this.logger.warn(`account of withdrawal ${withdrawalId} has no email`);
-      return;
+    // Không có gì để gửi vẫn đánh dấu, kẻo reconcile enqueue lại mãi.
+    if (!account?.email || !withdrawal.rejectReason) {
+      this.logger.warn(`withdrawal ${withdrawalId} has no rejection to email`);
+    } else {
+      await this.emailService.sendWithdrawalRejected({
+        to: account.email,
+        displayName: account.name || 'Valued User',
+        transactionCode: withdrawal.transactionCode,
+        amount: withdrawal.amount,
+        rejectReason: withdrawal.rejectReason,
+      });
     }
-
-    await this.emailService.sendWithdrawalRejected({
-      to: account.email,
-      displayName: account.name || 'Valued User',
-      transactionCode: withdrawal.transactionCode,
-      amount: withdrawal.amount,
-      rejectReason: withdrawal.rejectReason,
-    });
+    await this.withdrawalRepository.update(
+      { id: withdrawalId, rejectNotifiedAt: IsNull() },
+      { rejectNotifiedAt: () => 'now()' },
+    );
   }
 
   private async sendCampaignDecision(job: Job): Promise<void> {
     const { submissionId } = job.data as CampaignDecisionEmailJob;
     const submission = await this.reviewRepository.findOne({
-      where: { id: submissionId, status: EReviewSubmissionStatus.DECIDED },
+      where: {
+        id: submissionId,
+        status: EReviewSubmissionStatus.DECIDED,
+        notifiedAt: IsNull(),
+      },
       relations: { campaign: true },
     });
-    if (!submission?.decision || !submission.campaign) return;
+    if (!submission) return;
+    if (!submission.decision || !submission.campaign) {
+      this.logger.warn(`review ${submissionId} has no decision to email`);
+      return this.markDecisionNotified(submissionId);
+    }
 
     const account = await this.accountRepository.findOne({
       where: { id: submission.campaign.brandId },
@@ -266,7 +307,8 @@ export class EmailProcessor extends WorkerHost {
     });
     if (!account?.email) {
       this.logger.warn(`brand of review ${submissionId} has no email`);
-      return;
+      // Không có gì để gửi vẫn đánh dấu, kẻo reconcile enqueue lại mãi.
+      return this.markDecisionNotified(submissionId);
     }
 
     const reasonCode = submission.reasonCode as ECampaignRejectReason | null;
@@ -285,6 +327,61 @@ export class EmailProcessor extends WorkerHost {
       reason: reasonCode ? CAMPAIGN_REJECT_REASON_LABEL[reasonCode] : null,
       feedbackItems: submission.feedbackItems ?? [],
     });
+    await this.markDecisionNotified(submissionId);
+  }
+
+  private async markDecisionNotified(submissionId: string): Promise<void> {
+    await this.reviewRepository.update(
+      { id: submissionId, notifiedAt: IsNull() },
+      { notifiedAt: () => 'now()' },
+    );
+  }
+
+  // Lưới an toàn khi enqueue sau commit bị mất (Redis chớp, worker chết).
+  private async reconcileDecisionEmails(): Promise<void> {
+    const decisions = await this.reviewRepository.query<{ id: string }[]>(
+      `
+      SELECT "id" FROM "campaign_review_submissions"
+       WHERE "status" = $1 AND "notified_at" IS NULL
+         AND "decided_at" < now() - make_interval(mins => $2::int)
+       ORDER BY "decided_at" LIMIT $3
+      `,
+      [
+        EReviewSubmissionStatus.DECIDED,
+        DECISION_EMAIL_GRACE_MINUTES,
+        DECISION_EMAIL_RECONCILE_BATCH,
+      ],
+    );
+    for (const { id } of decisions) {
+      await this.emailQueue.enqueueCampaignDecision(id);
+    }
+
+    const rejections = await this.withdrawalRepository.query<{ id: string }[]>(
+      `
+      SELECT "id" FROM "withdrawals"
+       WHERE "status" = $1 AND "reject_notified_at" IS NULL
+         AND "reviewed_at" < now() - make_interval(mins => $2::int)
+       ORDER BY "reviewed_at" LIMIT $3
+      `,
+      [
+        EWithdrawalStatus.REJECTED,
+        DECISION_EMAIL_GRACE_MINUTES,
+        DECISION_EMAIL_RECONCILE_BATCH,
+      ],
+    );
+    for (const { id } of rejections) {
+      await this.emailQueue.enqueueWithdrawalEmail(
+        JOB_SEND_WITHDRAWAL_REJECTED,
+        id,
+      );
+    }
+
+    if (decisions.length || rejections.length) {
+      this.logger.log(
+        `reconcile: re-enqueued ${decisions.length} campaign decision, ` +
+          `${rejections.length} withdrawal rejection emails`,
+      );
+    }
   }
 
   // Lệnh đã rời PROCESSING lúc job chạy thì thôi, không cảnh báo nhầm.

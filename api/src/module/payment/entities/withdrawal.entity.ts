@@ -93,6 +93,9 @@ export class Withdrawal {
   @Column({ type: 'timestamptz', nullable: true })
   processingRemindedAt: Date | null;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  rejectNotifiedAt: Date | null;
+
   @Index()
   @Column({ type: 'varchar', length: 128, nullable: true })
   idempotencyKey: string | null;
