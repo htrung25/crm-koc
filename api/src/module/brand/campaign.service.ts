@@ -41,6 +41,7 @@ import {
   CAMPAIGN_CONFIG_KEY,
   CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
   CAMPAIGN_LIST_FIELDS,
+  CAMPAIGN_NON_CORE_FIELDS,
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITION_ACTIONS,
   CAMPAIGN_TRANSITIONS,
@@ -52,6 +53,7 @@ import {
   PLATFORM_CONTENT_TYPES,
   UNFINISHED_CAMPAIGN_STATUSES,
 } from './constants/campaign.constants';
+import { CampaignTransitionService } from './campaign-transition.service';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import { CampaignAsset } from './entities/campaign-asset.entity';
@@ -103,6 +105,7 @@ export class CampaignService {
     private readonly escrowRepository: Repository<Escrow>,
     @InjectRepository(CampaignReviewSubmission)
     private readonly reviewRepository: Repository<CampaignReviewSubmission>,
+    private readonly transitionService: CampaignTransitionService,
   ) {}
 
   async findAll(
@@ -256,6 +259,7 @@ export class CampaignService {
     id: string,
     expectedVersion: number,
     dto: UpdateCampaignDto,
+    revise = false,
   ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     // Đọc trước rồi mới ghi là an toàn ở đây vì câu UPDATE vẫn mang
     // `version = :expectedVersion`: có ai chen vào giữa thì affected = 0.
@@ -265,17 +269,37 @@ export class CampaignService {
     if (!current) {
       throw new NotFoundException('campaign does not exist');
     }
-    await this.assertEditable(current);
 
     const patch = await this.toColumnPatch(dto);
-    const merged = { ...current, ...patch };
+    const cashBudget = await this.computeCashBudget({ ...current, ...patch });
+
+    if (revise) {
+      // Không có field core thì không có gì để duyệt lại: không đánh sập APPROVED vô ích.
+      if (!this.coreFields(patch).length) {
+        throw new BadRequestException(
+          'revise=true requires at least one core field, edit non-core fields without it',
+        );
+      }
+      const revised = await this.transitionService.revise(
+        brandId,
+        id,
+        expectedVersion,
+        { ...patch, cashBudget },
+      );
+      return this.withWarnings(revised);
+    }
+    if (current.status === ECampaignStatus.APPROVED) {
+      this.assertNoCoreFields(patch);
+    } else {
+      await this.assertEditable(current);
+    }
 
     const result = await this.campaignRepository
       .createQueryBuilder()
       .update(Campaign)
       .set({
         ...patch,
-        cashBudget: await this.computeCashBudget(merged),
+        cashBudget,
         version: () => '"version" + 1',
       })
       .where(
@@ -292,13 +316,44 @@ export class CampaignService {
       throw this.versionConflict(current);
     }
 
-    // Lưu luôn thành công; warnings chỉ báo còn thiếu gì để gửi duyệt.
-    const saved = await this.campaignRepository.findOneByOrFail({ id });
+    return this.withWarnings(
+      await this.campaignRepository.findOneByOrFail({ id }),
+    );
+  }
+
+  // Lưu luôn thành công; warnings chỉ báo còn thiếu gì để gửi duyệt.
+  private async withWarnings(
+    saved: Campaign,
+  ): Promise<Campaign & { warnings: CampaignIssue[] }> {
+    if (!EDITABLE_CAMPAIGN_STATUSES.includes(saved.status)) {
+      return { ...saved, warnings: [] };
+    }
     const { warnings } = await this.validateCampaign(
       await this.loadValidationInput(saved),
       'draft',
     );
     return { ...saved, warnings };
+  }
+
+  private coreFields(patch: Partial<Campaign>): string[] {
+    return Object.keys(patch).filter(
+      (field) => !CAMPAIGN_NON_CORE_FIELDS.includes(field),
+    );
+  }
+
+  // Trả đủ danh sách field core, không dừng ở field đầu.
+  private assertNoCoreFields(patch: Partial<Campaign>): void {
+    const locked = this.coreFields(patch);
+    if (!locked.length) return;
+    throw new UnprocessableEntityException({
+      businessCode: EBusinessCode.CAMPAIGN_CORE_FIELD_LOCKED,
+      message: 'these fields require re-approval',
+      errors: locked.map((fieldPath) => ({
+        code: 'CAMPAIGN_CORE_FIELD_LOCKED',
+        fieldPath,
+        message: 'changing this field requires re-approval',
+      })),
+    });
   }
 
   @Transactional()

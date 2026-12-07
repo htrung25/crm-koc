@@ -163,34 +163,57 @@ export class CampaignController {
       'value. Only wrong type, too long and invalid enum are rejected — ' +
       'missing data is normal for a draft. cashBudget is computed by the ' +
       'server and is rejected if sent. The response adds warnings[]: what ' +
-      'is still missing before submit, always with HTTP 200.',
+      'is still missing before submit, always with HTTP 200. ' +
+      'APPROVED campaign: non-core fields (title, keyMessage, sellingPoints, ' +
+      'requiredHashtags, requiredMentions, requiredLinks, creatorAudienceNote, ' +
+      'wizardStep) are edited in place; any other field needs ?revise=true, ' +
+      'which moves the campaign back to DRAFT and refunds its escrow.',
   })
   @ApiQuery({
     name: 'expectedVersion',
     type: Number,
     description: 'Version the client holds, to guard against lost updates',
   })
+  @ApiQuery({
+    name: 'revise',
+    required: false,
+    type: Boolean,
+    description:
+      'Confirm editing core fields of an APPROVED campaign: it goes back to DRAFT and must be submitted again',
+  })
   @ApiOkResponse({ type: Campaign })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid body or expectedVersion, or revise=true without any core field',
+  })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
   @ApiForbiddenResponse({ description: 'Not a brand account' })
   @ApiNotFoundResponse({ description: 'Campaign does not exist' })
-  @ApiConflictResponse({ description: 'Version has changed' })
+  @ApiConflictResponse({
+    description:
+      'Version has changed (7000), or revise=true on a campaign that is not APPROVED (7001)',
+  })
   @ApiUnprocessableEntityResponse({
-    description: 'Campaign is in a state that cannot be edited',
+    description:
+      'Campaign is in a state that cannot be edited (7001), core fields of an APPROVED campaign ' +
+      'sent without revise=true (7011, errors[] lists every field), or revise=true while the ' +
+      'campaign already has collaborations or pending applications (7024)',
   })
   async update(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
     @Query('expectedVersion') expectedVersion: string,
     @Body() dto: UpdateCampaignDto,
+    @Query('revise') revise?: string,
   ): Promise<Campaign & { warnings: CampaignIssue[] }> {
     return this.campaignService.updateDraft(
       request.user.id,
       id,
       this.parseExpectedVersion(expectedVersion),
       dto,
+      revise === 'true',
     );
   }
 

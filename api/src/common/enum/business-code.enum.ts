@@ -56,6 +56,8 @@ export enum EBusinessCode {
   CAMPAIGN_PLATFORM_MISMATCH = 7009,
   /** Brand đã chạm trần số campaign chưa kết thúc. */
   CAMPAIGN_LIMIT_REACHED = 7010,
+  /** Sửa field core của campaign APPROVED mà không gửi ?revise=true. */
+  CAMPAIGN_CORE_FIELD_LOCKED = 7011,
   /** Còn hợp tác ACTIVE/SUBMITTED/DISPUTED: chưa kết thúc campaign được. */
   CAMPAIGN_HAS_ACTIVE_COLLABORATIONS = 7012,
   /** Ví brand không đủ cash_budget lúc gửi duyệt/duyệt, hoặc phần bù thương lượng. */
@@ -80,6 +82,8 @@ export enum EBusinessCode {
   CREATOR_HAS_PENDING_APPLICATION = 7022,
   /** Bị brand từ chối chưa đủ REAPPLY_COOLDOWN_HOURS: chưa được nộp lại hồ sơ. */
   CAMPAIGN_REAPPLY_COOLDOWN = 7023,
+  /** ?revise=true khi campaign đã có collab (khác CANCELLED) hoặc hồ sơ chờ. */
+  CAMPAIGN_HAS_CREATORS = 7024,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

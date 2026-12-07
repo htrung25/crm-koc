@@ -73,6 +73,18 @@ export const CAMPAIGN_SORT_FIELDS = [
   ECampaignSortField.CASH_BUDGET,
 ] as const;
 
+// §1: non-core + operational, sửa tại chỗ khi APPROVED. Field không có ở đây (kể cả field thêm sau) là core.
+export const CAMPAIGN_NON_CORE_FIELDS: readonly string[] = [
+  'title',
+  'keyMessage',
+  'sellingPoints',
+  'requiredHashtags',
+  'requiredMentions',
+  'requiredLinks',
+  'creatorAudienceNote',
+  'wizardStep',
+];
+
 export const EDITABLE_CAMPAIGN_STATUSES = [
   ECampaignStatus.DRAFT,
   ECampaignStatus.CHANGES_REQUESTED,
@@ -171,6 +183,7 @@ export const CAMPAIGN_REJECT_REASON_LABEL: Record<
 
 /** reason_code của dòng lịch sử APPROVED → APPROVED khi brand đóng tuyển sớm. */
 export const CAMPAIGN_REASON_RECRUITMENT_CLOSED = 'recruitment_closed';
+export const CAMPAIGN_REASON_CORE_REVISION = 'core_field_revision';
 
 /** Cột không thuộc nội dung nghiệp vụ nên không vào snapshot. */
 export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
