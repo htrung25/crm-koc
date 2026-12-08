@@ -35,7 +35,8 @@ export class AdminNotificationItemDto {
     enum: EAdminNotificationType,
     enumName: 'EAdminNotificationType',
     description:
-      '1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue',
+      '1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue, ' +
+      '4 = campaign submitted for review',
   })
   type: EAdminNotificationType;
 
@@ -54,7 +55,8 @@ export class AdminNotificationItemDto {
     description:
       'Snapshot at notify time. disputed: disputeReason, disputedByRole, brandId, creatorId. ' +
       'new withdrawal: transactionCode, amount, accountId. ' +
-      'overdue: transactionCode, amount, claimedBy, processingStartedAt',
+      'overdue: transactionCode, amount, claimedBy, processingStartedAt. ' +
+      'campaign submitted: submissionId, revisionNumber, campaignCode, title, brandId',
   })
   payload: Record<string, unknown>;
 
