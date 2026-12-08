@@ -8859,7 +8859,8 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ],
         "description": "UI hint only; every endpoint re-checks its own rules"
       },

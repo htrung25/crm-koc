@@ -325,6 +325,7 @@ export const CAMPAIGN_TRANSITION_ACTIONS: Partial<
     [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
   },
   [ECampaignStatus.APPROVED]: {
+    [ECampaignStatus.DRAFT]: ECampaignAction.REVISE,
     [ECampaignStatus.CANCELLED]: ECampaignAction.CANCEL,
     [ECampaignStatus.COMPLETED]: ECampaignAction.COMPLETE,
   },
