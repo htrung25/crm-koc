@@ -8,6 +8,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
+import {
+  EAdminNotificationResource,
+  EAdminNotificationType,
+} from '../../common/enum/admin-notification.enum';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { firstBusinessCode } from '../../common/util/business-code.util';
 import {
@@ -15,6 +19,7 @@ import {
   ECampaignStatus,
 } from '../../common/enum/campaign.enum';
 import { ERole } from '../../common/enum/roles.enum';
+import { notifyAdmins } from '../admin/util/admin-notification.util';
 import { BRAND_KYC_TIERS } from '../kyc/constants/kyc.constants';
 import { KycService } from '../kyc/kyc.service';
 import { DepositService } from '../payment/deposit.service';
@@ -215,6 +220,21 @@ export class CampaignSubmitService {
         submittedBy: brandId,
       }),
     );
+
+    await notifyAdmins(this.submissionRepository, [
+      {
+        type: EAdminNotificationType.CAMPAIGN_SUBMITTED,
+        resourceType: EAdminNotificationResource.CAMPAIGN,
+        resourceId: id,
+        payload: {
+          submissionId: submission.id,
+          revisionNumber,
+          campaignCode: campaign.code,
+          title: campaign.title,
+          brandId,
+        },
+      },
+    ]);
 
     return { campaign: updated, revisionNumber, submissionId: submission.id };
   }
