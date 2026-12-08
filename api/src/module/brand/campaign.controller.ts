@@ -38,6 +38,7 @@ import { RolesGuard } from '../../security/roles.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignService } from './campaign.service';
 import type { CampaignDetail } from './campaign.service';
+import type { CampaignDeliverablesSync } from './interfaces/campaign-service.interfaces';
 import type { CampaignIssue } from './types/campaign.types';
 import { CampaignSubmitService } from './campaign-submit.service';
 import {
@@ -48,7 +49,10 @@ import {
   CampaignTransitionResponseDto,
   CampaignVersionDto,
 } from './dto/campaign-version.dto';
-import { CampaignCreatedResponseDto } from './dto/campaign-response.dto';
+import {
+  CampaignCreatedResponseDto,
+  CampaignDeliverablesResponseDto,
+} from './dto/campaign-response.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { CampaignListItemDto } from './dto/campaign-list-item.dto';
 import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
@@ -56,7 +60,6 @@ import { CampaignSubmittedResponseDto } from './dto/submit-campaign.dto';
 import { SyncDeliverablesDto } from './dto/sync-deliverables.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { Campaign } from './entities/campaign.entity';
-import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 
 @ApiTags('Brand-Campaign')
 @ApiBearerAuth('access-token')
@@ -226,7 +229,7 @@ export class CampaignController {
       'from the array is DELETED. position is assigned by the server from ' +
       'the element order.',
   })
-  @ApiOkResponse({ type: [CampaignDeliverable] })
+  @ApiOkResponse({ type: CampaignDeliverablesResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
@@ -240,7 +243,7 @@ export class CampaignController {
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SyncDeliverablesDto,
-  ): Promise<CampaignDeliverable[]> {
+  ): Promise<CampaignDeliverablesSync> {
     return this.campaignService.syncDeliverables(
       request.user.id,
       id,
