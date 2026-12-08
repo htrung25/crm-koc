@@ -7488,15 +7488,17 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ],
-        "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue"
+        "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue, 4 = campaign submitted for review"
       },
       "EAdminNotificationResource": {
         "type": "string",
         "enum": [
           "collaboration",
-          "withdrawal"
+          "withdrawal",
+          "campaign"
         ]
       },
       "AdminNotificationItemDto": {
@@ -7507,7 +7509,7 @@
             "format": "uuid"
           },
           "type": {
-            "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue",
+            "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue, 4 = campaign submitted for review",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EAdminNotificationType"
@@ -7528,7 +7530,7 @@
           "payload": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Snapshot at notify time. disputed: disputeReason, disputedByRole, brandId, creatorId. new withdrawal: transactionCode, amount, accountId. overdue: transactionCode, amount, claimedBy, processingStartedAt"
+            "description": "Snapshot at notify time. disputed: disputeReason, disputedByRole, brandId, creatorId. new withdrawal: transactionCode, amount, accountId. overdue: transactionCode, amount, claimedBy, processingStartedAt. campaign submitted: submissionId, revisionNumber, campaignCode, title, brandId"
           },
           "readAt": {
             "format": "date-time",
