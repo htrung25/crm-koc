@@ -26,6 +26,12 @@ export type CampaignLatestReview = Pick<
   | 'decidedAt'
 >;
 
+export interface CampaignDeliverablesSync {
+  deliverables: CampaignDeliverable[];
+  version: number;
+  warnings: CampaignIssue[];
+}
+
 export interface CampaignDetail {
   campaign: Campaign;
   deliverables: CampaignDeliverable[];

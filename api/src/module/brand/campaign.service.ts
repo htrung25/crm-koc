@@ -82,7 +82,10 @@ import type {
 } from './types/campaign.types';
 
 /** Campaign kèm deliverables, cho màn khôi phục phiên làm việc. */
-import type { CampaignDetail } from './interfaces/campaign-service.interfaces';
+import type {
+  CampaignDeliverablesSync,
+  CampaignDetail,
+} from './interfaces/campaign-service.interfaces';
 export type { CampaignDetail } from './interfaces/campaign-service.interfaces';
 
 @Injectable()
@@ -363,7 +366,7 @@ export class CampaignService {
     expectedVersion: number,
     items: DeliverableItemDto[],
     confirmClear = false,
-  ): Promise<CampaignDeliverable[]> {
+  ): Promise<CampaignDeliverablesSync> {
     const current = await this.campaignRepository.findOne({
       where: { id, brandId },
     });
@@ -417,10 +420,14 @@ export class CampaignService {
       await this.deliverableRepository.upsert(rows, { conflictPaths: ['id'] });
     }
 
-    return this.deliverableRepository.find({
-      where: { campaignId: id },
-      order: { position: 'ASC' },
-    });
+    const saved = await this.campaignRepository.findOneByOrFail({ id });
+    const input = await this.loadValidationInput(saved);
+    const { warnings } = await this.validateCampaign(input, 'draft');
+    return {
+      deliverables: input.deliverables,
+      version: saved.version,
+      warnings,
+    };
   }
 
   // Cần xác thực id thuộc đúng chiến dịch và gom toàn bộ lỗi validation để trả về 422 thay vì lỗi DB 500

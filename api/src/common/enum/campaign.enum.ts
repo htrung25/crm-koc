@@ -85,6 +85,7 @@ export enum ECampaignAction {
   CANCEL = 4,
   COMPLETE = 5,
   CLOSE_RECRUITMENT = 6,
+  REVISE = 7,
 }
 
 export enum ECampaignPhase {
