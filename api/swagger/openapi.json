@@ -3366,10 +3366,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CampaignDeliverable"
-                  }
+                  "$ref": "#/components/schemas/CampaignDeliverablesResponseDto"
                 }
               }
             }
@@ -8859,7 +8856,8 @@
           3,
           4,
           5,
-          6
+          6,
+          7
         ],
         "description": "UI hint only; every endpoint re-checks its own rules"
       },
@@ -9227,6 +9225,64 @@
       "CampaignDeliverable": {
         "type": "object",
         "properties": {}
+      },
+      "CampaignIssueItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "minDate"
+          },
+          "fieldPath": {
+            "type": "string",
+            "example": "deliverables[0].publishDeadline"
+          },
+          "message": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "wizardStep": {
+            "type": "number",
+            "nullable": true,
+            "description": "Wizard step holding this field, null when none"
+          }
+        },
+        "required": [
+          "code",
+          "fieldPath",
+          "message",
+          "wizardStep"
+        ]
+      },
+      "CampaignDeliverablesResponseDto": {
+        "type": "object",
+        "properties": {
+          "deliverables": {
+            "description": "Saved list, ordered by position",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignDeliverable"
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Campaign version after this write"
+          },
+          "warnings": {
+            "description": "What is still missing before submit; never blocks saving",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignIssueItemDto"
+            }
+          }
+        },
+        "required": [
+          "deliverables",
+          "version",
+          "warnings"
+        ]
       },
       "CampaignVersionDto": {
         "type": "object",
