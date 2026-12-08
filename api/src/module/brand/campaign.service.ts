@@ -201,9 +201,12 @@ export class CampaignService {
     campaign: Pick<Campaign, 'status' | 'applicationDeadline'>,
     now: Date,
   ): ECampaignAction[] {
-    const actions = EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status)
-      ? [ECampaignAction.EDIT]
-      : [];
+    // APPROVED chỉ sửa được field non-core
+    const actions =
+      EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status) ||
+      campaign.status === ECampaignStatus.APPROVED
+        ? [ECampaignAction.EDIT]
+        : [];
     const named = CAMPAIGN_TRANSITION_ACTIONS[campaign.status] ?? {};
     for (const to of ALL_CAMPAIGN_STATUSES) {
       const action = named[to];
