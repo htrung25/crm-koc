@@ -12,10 +12,12 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
+  UseFilters,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
@@ -43,12 +45,19 @@ import {
   ReorderCampaignAssetsDto,
   UploadCampaignAssetDto,
 } from './dto/campaign-asset.dto';
+import { CampaignValidationErrorDto } from './dto/campaign-response.dto';
 import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
+import { CampaignValidationFilter } from './filters/campaign-validation.filter';
 
 @ApiTags('Brand-Campaign')
 @ApiBearerAuth('access-token')
 @Roles(ERole.BRAND)
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseFilters(CampaignValidationFilter)
+@ApiBadRequestResponse({
+  type: CampaignValidationErrorDto,
+  description: 'Invalid id, body or query',
+})
 @Controller('brand/campaigns/:campaignId')
 export class CampaignAssetController {
   constructor(private readonly assets: CampaignAssetService) {}

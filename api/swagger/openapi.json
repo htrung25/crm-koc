@@ -3091,6 +3091,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid or expired token"
           },
@@ -3196,7 +3206,14 @@
             }
           },
           "400": {
-            "description": "Malformed filter or sort value"
+            "description": "Malformed filter or sort value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing, invalid or expired token"
@@ -3233,6 +3250,16 @@
         "responses": {
           "200": {
             "description": "Campaign, its deliverable list and draft warnings"
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing, invalid or expired token"
@@ -3307,7 +3334,14 @@
             }
           },
           "400": {
-            "description": "Invalid body or expectedVersion, or revise=true without any core field"
+            "description": "Invalid body or expectedVersion, or revise=true without any core field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing, invalid or expired token"
@@ -3367,6 +3401,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CampaignDeliverablesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3433,6 +3477,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid or expired token"
           },
@@ -3491,6 +3545,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3554,6 +3618,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid or expired token"
           },
@@ -3606,6 +3680,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3669,6 +3753,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid or expired token"
           },
@@ -3713,6 +3807,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CampaignAssetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3787,6 +3891,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3830,6 +3944,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CampaignAssetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3886,6 +4010,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3926,6 +4060,16 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -3992,6 +4136,16 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, body or query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignValidationErrorDto"
                 }
               }
             }
@@ -8795,6 +8949,81 @@
           }
         }
       },
+      "CampaignIssueItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "minDate"
+          },
+          "fieldPath": {
+            "type": "string",
+            "example": "deliverables[0].publishDeadline"
+          },
+          "message": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "wizardStep": {
+            "type": "number",
+            "nullable": true,
+            "description": "Wizard step holding this field, null when none"
+          }
+        },
+        "required": [
+          "code",
+          "fieldPath",
+          "message",
+          "wizardStep"
+        ]
+      },
+      "CampaignValidationErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          },
+          "businessCode": {
+            "type": "number",
+            "example": -1
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "message": {
+            "description": "Flat messages, same shape as endpoints outside campaign",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "description": "One item per failed DTO constraint (code = constraint name); absent on other 400 errors",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignIssueItemDto"
+            }
+          },
+          "path": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusCode",
+          "businessCode",
+          "error",
+          "message",
+          "path",
+          "timestamp"
+        ]
+      },
       "CampaignCreatedResponseDto": {
         "type": "object",
         "properties": {
@@ -9227,36 +9456,6 @@
       "CampaignDeliverable": {
         "type": "object",
         "properties": {}
-      },
-      "CampaignIssueItemDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "example": "minDate"
-          },
-          "fieldPath": {
-            "type": "string",
-            "example": "deliverables[0].publishDeadline"
-          },
-          "message": {
-            "type": "string"
-          },
-          "metadata": {
-            "type": "object"
-          },
-          "wizardStep": {
-            "type": "number",
-            "nullable": true,
-            "description": "Wizard step holding this field, null when none"
-          }
-        },
-        "required": [
-          "code",
-          "fieldPath",
-          "message",
-          "wizardStep"
-        ]
       },
       "CampaignDeliverablesResponseDto": {
         "type": "object",
