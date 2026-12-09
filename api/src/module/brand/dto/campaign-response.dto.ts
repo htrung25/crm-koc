@@ -20,7 +20,39 @@ export class CampaignIssueItemDto {
     type: Number,
     description: 'Wizard step holding this field, null when none',
   })
-  wizardStep?: number | null;
+  wizardStep!: number | null;
+}
+
+export class CampaignValidationErrorDto {
+  @ApiProperty({ example: 400 })
+  statusCode!: number;
+
+  @ApiProperty({ example: -1 })
+  businessCode!: number;
+
+  @ApiProperty({ example: 'Bad Request' })
+  error!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Flat messages, same shape as endpoints outside campaign',
+  })
+  message!: string[];
+
+  @ApiProperty({
+    type: [CampaignIssueItemDto],
+    required: false,
+    description:
+      'One item per failed DTO constraint (code = constraint name); ' +
+      'absent on other 400 errors',
+  })
+  errors?: CampaignIssueItemDto[];
+
+  @ApiProperty()
+  path!: string;
+
+  @ApiProperty()
+  timestamp!: string;
 }
 
 export class CampaignDeliverablesResponseDto {

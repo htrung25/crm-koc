@@ -145,8 +145,7 @@ export class CampaignApplicationService {
     };
   }
 
-  // Khoá campaign để không lọt hồ sơ vào campaign vừa revise về DRAFT (T12);
-  // suất vẫn chỉ kiểm chặt lúc duyệt.
+  // Khoá campaign để không lọt hồ sơ vào campaign vừa revise về DRAFT
   @Transactional()
   async apply(
     creatorId: string,
