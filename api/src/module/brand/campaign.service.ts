@@ -45,7 +45,6 @@ import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITION_ACTIONS,
   CAMPAIGN_TRANSITIONS,
-  CAMPAIGN_WIZARD_STEPS,
   EDITABLE_CAMPAIGN_STATUSES,
   MAX_PRODUCT_IMAGES_FALLBACK,
   MAX_UNFINISHED_CAMPAIGNS_PER_BRAND,
@@ -54,6 +53,7 @@ import {
   UNFINISHED_CAMPAIGN_STATUSES,
 } from './constants/campaign.constants';
 import { CampaignTransitionService } from './campaign-transition.service';
+import { campaignWizardStep } from '../../common/util/campaign-wizard.util';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import { CampaignAsset } from './entities/campaign-asset.entity';
@@ -358,6 +358,7 @@ export class CampaignService {
         code: 'CAMPAIGN_CORE_FIELD_LOCKED',
         fieldPath,
         message: 'changing this field requires re-approval',
+        wizardStep: campaignWizardStep(fieldPath),
       })),
     });
   }
@@ -455,6 +456,7 @@ export class CampaignService {
               fieldPath: 'deliverables',
               message: 'send confirmClear=true to remove every deliverable',
               metadata: { existing: owned.length },
+              wizardStep: campaignWizardStep('deliverables'),
             },
           ],
         });
@@ -503,7 +505,10 @@ export class CampaignService {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.UNKNOWN_ERROR,
         message: 'deliverable list is not valid for this campaign',
-        errors,
+        errors: errors.map((issue) => ({
+          ...issue,
+          wizardStep: campaignWizardStep(issue.fieldPath),
+        })),
       });
     }
   }
@@ -523,11 +528,9 @@ export class CampaignService {
       this.moneyIssues(input),
       this.categoryIssues(input),
     ]);
-    // Thiếu ánh xạ thì null, không ném: không được làm hỏng response lỗi.
     const issues = groups.flat().map((issue) => ({
       ...issue,
-      wizardStep:
-        CAMPAIGN_WIZARD_STEPS[issue.fieldPath.split(/[.[]/)[0]] ?? null,
+      wizardStep: campaignWizardStep(issue.fieldPath),
     }));
 
     return mode !== 'draft'

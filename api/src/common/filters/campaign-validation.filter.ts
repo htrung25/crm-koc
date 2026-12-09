@@ -4,11 +4,11 @@ import {
   Catch,
   ValidationError,
 } from '@nestjs/common';
-import { EBusinessCode } from '../../../common/enum/business-code.enum';
-import { HttpExceptionFilter } from '../../../common/filters/http-exception.filter';
-import { DtoValidationException } from '../../../common/pipes/app-validation.pipe';
-import { CAMPAIGN_WIZARD_STEPS } from '../constants/campaign.constants';
-import { CampaignIssue } from '../interfaces/campaign.interfaces';
+import { EBusinessCode } from '../enum/business-code.enum';
+import { HttpExceptionFilter } from './http-exception.filter';
+import { DtoValidationException } from '../pipes/app-validation.pipe';
+import { CampaignIssue } from '../../module/brand/interfaces/campaign.interfaces';
+import { campaignWizardStep } from '../util/campaign-wizard.util';
 
 @Catch(DtoValidationException)
 export class CampaignValidationFilter extends HttpExceptionFilter {
@@ -38,7 +38,7 @@ function toIssues(errors: ValidationError[], parent = ''): CampaignIssue[] {
         fieldPath,
         message: text,
         metadata: error.contexts?.[code] as Record<string, unknown> | undefined,
-        wizardStep: CAMPAIGN_WIZARD_STEPS[fieldPath.split(/[.[]/)[0]] ?? null,
+        wizardStep: campaignWizardStep(fieldPath),
       })),
       ...toIssues(error.children ?? [], fieldPath),
     ];
