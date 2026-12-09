@@ -62,7 +62,7 @@ import { CampaignSubmittedResponseDto } from './dto/submit-campaign.dto';
 import { SyncDeliverablesDto } from './dto/sync-deliverables.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { Campaign } from './entities/campaign.entity';
-import { CampaignValidationFilter } from './filters/campaign-validation.filter';
+import { CampaignValidationFilter } from '../../common/filters/campaign-validation.filter';
 
 @ApiTags('Brand-Campaign')
 @ApiBearerAuth('access-token')

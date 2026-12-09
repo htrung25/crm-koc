@@ -6,9 +6,6 @@ import {
 } from '../constants/client-ip.constants';
 import type { ClientIpSource } from '../types/client-ip.types';
 
-// Web đi qua Next trên Vercel nên req.ip là IP của Vercel: Next gửi IP trình
-// duyệt kèm secret chung, khớp secret mới tin. Còn lại req.ip (trust proxy 1 =
-// IP nginx thấy, đúng cho mobile). Không đọc X-Forwarded-For: client tự khai được.
 export function extractClientIp(req: ClientIpSource): string {
   return (
     trustedProxyIp(req) || req.ip || req.socket?.remoteAddress || '0.0.0.0'

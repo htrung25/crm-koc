@@ -47,7 +47,7 @@ import {
 } from './dto/campaign-asset.dto';
 import { CampaignValidationErrorDto } from './dto/campaign-response.dto';
 import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
-import { CampaignValidationFilter } from './filters/campaign-validation.filter';
+import { CampaignValidationFilter } from '../../common/filters/campaign-validation.filter';
 
 @ApiTags('Brand-Campaign')
 @ApiBearerAuth('access-token')
