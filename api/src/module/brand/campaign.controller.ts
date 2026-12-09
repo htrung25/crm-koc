@@ -13,6 +13,7 @@ import {
   Put,
   Query,
   Request,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -52,6 +53,7 @@ import {
 import {
   CampaignCreatedResponseDto,
   CampaignDeliverablesResponseDto,
+  CampaignValidationErrorDto,
 } from './dto/campaign-response.dto';
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { CampaignListItemDto } from './dto/campaign-list-item.dto';
@@ -60,11 +62,17 @@ import { CampaignSubmittedResponseDto } from './dto/submit-campaign.dto';
 import { SyncDeliverablesDto } from './dto/sync-deliverables.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { Campaign } from './entities/campaign.entity';
+import { CampaignValidationFilter } from './filters/campaign-validation.filter';
 
 @ApiTags('Brand-Campaign')
 @ApiBearerAuth('access-token')
 @Roles(ERole.BRAND)
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseFilters(CampaignValidationFilter)
+@ApiBadRequestResponse({
+  type: CampaignValidationErrorDto,
+  description: 'Invalid id, body or query',
+})
 @Controller('brand/campaigns')
 export class CampaignController {
   constructor(
@@ -120,7 +128,10 @@ export class CampaignController {
       'Only campaigns of the signed-in brand. Most recently updated first by default (updatedAt DESC).',
   })
   @ApiFilterResponse(CampaignListItemDto)
-  @ApiBadRequestResponse({ description: 'Malformed filter or sort value' })
+  @ApiBadRequestResponse({
+    type: CampaignValidationErrorDto,
+    description: 'Malformed filter or sort value',
+  })
   @ApiUnauthorizedResponse({
     description: 'Missing, invalid or expired token',
   })
@@ -186,6 +197,7 @@ export class CampaignController {
   })
   @ApiOkResponse({ type: Campaign })
   @ApiBadRequestResponse({
+    type: CampaignValidationErrorDto,
     description:
       'Invalid body or expectedVersion, or revise=true without any core field',
   })

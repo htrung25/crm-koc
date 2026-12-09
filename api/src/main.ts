@@ -1,9 +1,9 @@
 import { initializeTransactionalContext } from 'typeorm-transactional';
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupSwagger } from './infra/swagger/swagger';
 import { JsonLogger } from './common/logger/json.logger';
+import { AppValidationPipe } from './common/pipes/app-validation.pipe';
 import { DEVICE_ID_HEADER } from './common/util/device-binding.util';
 import { requestContextMiddleware } from './common/util/request-context.util';
 import { WITHDRAWAL_IDEMPOTENCY_HEADER } from './module/payment/constants/payment.constants';
@@ -53,7 +53,7 @@ async function bootstrap() {
   app.use(requestContextMiddleware);
 
   app.useGlobalPipes(
-    new ValidationPipe({
+    new AppValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
