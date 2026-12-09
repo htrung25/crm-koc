@@ -145,7 +145,9 @@ export class CampaignApplicationService {
     };
   }
 
-  // Hồ sơ không giữ chỗ ký quỹ nên không khoá campaign; lúc duyệt mới kiểm suất chặt.
+  // Khoá campaign để không lọt hồ sơ vào campaign vừa revise về DRAFT (T12);
+  // suất vẫn chỉ kiểm chặt lúc duyệt.
+  @Transactional()
   async apply(
     creatorId: string,
     campaignId: string,
@@ -156,9 +158,9 @@ export class CampaignApplicationService {
       throw new NotFoundException('creator profile not found');
     }
 
-    const campaign = await this.campaignRepository.findOneBy({
-      id: campaignId,
-      status: ECampaignStatus.APPROVED,
+    const campaign = await this.campaignRepository.findOne({
+      where: { id: campaignId, status: ECampaignStatus.APPROVED },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!campaign) {
       throw new NotFoundException('campaign does not exist');
