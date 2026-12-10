@@ -8,10 +8,9 @@ import { CAMPAIGN_SORT_FIELDS } from '../constants/campaign.constants';
 import type { CampaignSortField } from '../types/campaign.types';
 
 export class CampaignFilterDto extends PaginationDto {
-  // Bỏ trống = mọi trạng thái. Query string là chuỗi: '5' phải thành 5.
   @IsOptional()
   @Type(() => Number)
-  @IsEnum(ECampaignStatus, { message: 'status must be one of 1–6' })
+  @IsEnum(ECampaignStatus)
   @ApiPropertyOptional({ enum: ECampaignStatus, enumName: 'ECampaignStatus' })
   status?: ECampaignStatus;
 
