@@ -188,14 +188,12 @@ export class CampaignTransitionService {
       });
     }
 
-    const [collaborations, applications] = await Promise.all([
-      this.collaborationRepository.count({
-        where: { campaignId, status: Not(ECollaborationStatus.CANCELLED) },
-      }),
-      this.applicationRepository.count({
-        where: { campaignId, status: ECampaignApplicationStatus.PENDING },
-      }),
-    ]);
+    const collaborations = await this.collaborationRepository.count({
+      where: { campaignId, status: Not(ECollaborationStatus.CANCELLED) },
+    });
+    const applications = await this.applicationRepository.count({
+      where: { campaignId, status: ECampaignApplicationStatus.PENDING },
+    });
     if (collaborations || applications) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.CAMPAIGN_HAS_CREATORS,

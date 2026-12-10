@@ -165,10 +165,8 @@ export class WithdrawalService {
     if (amountCents <= 0n) {
       throw new BadRequestException('amount must be greater than 0');
     }
-    const [minCents, maxCents] = await Promise.all([
-      this.amountLimit(WITHDRAWAL_MIN_AMOUNT_KEY),
-      this.amountLimit(WITHDRAWAL_MAX_AMOUNT_KEY),
-    ]);
+    const minCents = await this.amountLimit(WITHDRAWAL_MIN_AMOUNT_KEY);
+    const maxCents = await this.amountLimit(WITHDRAWAL_MAX_AMOUNT_KEY);
     if (amountCents < minCents) {
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.WITHDRAWAL_AMOUNT_TOO_SMALL,
