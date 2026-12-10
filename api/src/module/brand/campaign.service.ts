@@ -243,20 +243,18 @@ export class CampaignService {
   async loadValidationInput(
     campaign: Campaign,
   ): Promise<CampaignValidationInput> {
-    const [deliverables, assets, category, config] = await Promise.all([
-      this.deliverableRepository.find({
-        where: { campaignId: campaign.id },
-        order: { position: 'ASC' },
-      }),
-      this.assetRepository.find({
-        where: { campaignId: campaign.id },
-        order: { kind: 'ASC', position: 'ASC' },
-      }),
-      campaign.categoryId
-        ? this.categoryRepository.findOneBy({ id: campaign.categoryId })
-        : Promise.resolve(null),
-      this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP),
-    ]);
+    const deliverables = await this.deliverableRepository.find({
+      where: { campaignId: campaign.id },
+      order: { position: 'ASC' },
+    });
+    const assets = await this.assetRepository.find({
+      where: { campaignId: campaign.id },
+      order: { kind: 'ASC', position: 'ASC' },
+    });
+    const category = campaign.categoryId
+      ? await this.categoryRepository.findOneBy({ id: campaign.categoryId })
+      : null;
+    const config = await this.configService.getByGroup(CAMPAIGN_CONFIG_GROUP);
     return { campaign, deliverables, assets, category, config };
   }
 

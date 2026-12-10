@@ -294,12 +294,13 @@ export class KycService {
     accountId: string,
     tiers: readonly EKycTier[],
   ): Promise<string[]> {
-    const verified = await Promise.all(
-      tiers.map((tier) => this.isVerified(accountId, tier)),
-    );
-    return tiers
-      .filter((_, i) => !verified[i])
-      .map((tier) => KYC_TIER_LABEL[tier]);
+    const missing: string[] = [];
+    for (const tier of tiers) {
+      if (!(await this.isVerified(accountId, tier))) {
+        missing.push(KYC_TIER_LABEL[tier]);
+      }
+    }
+    return missing;
   }
 
   /** Họ tên tầng 1 và tên pháp nhân tầng 2 còn hiệu lực (null nếu chưa có). */
