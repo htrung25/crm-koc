@@ -11,13 +11,14 @@ import {
   IsEnum,
   IsInt,
   IsNumber,
-  IsObject,
   IsOptional,
   IsString,
   IsUrl,
+  IsUUID,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   ECampaignObjective,
@@ -27,6 +28,7 @@ import {
 } from '../../../common/enum/campaign.enum';
 import { ECreatorContent } from '../../../common/enum/creator-content.enum';
 import { ESocialPlatform } from '../../../common/enum/social-platform.enum';
+import { ProductBenefitDto } from './product-benefit.dto';
 
 export class UpdateCampaignDto {
   @IsOptional()
@@ -49,7 +51,7 @@ export class UpdateCampaignDto {
   objective?: ECampaignObjective | null;
 
   @IsOptional()
-  @IsString()
+  @IsUUID()
   @ApiPropertyOptional({ format: 'uuid' })
   categoryId?: string | null;
 
@@ -119,12 +121,12 @@ export class UpdateCampaignDto {
   creatorCount?: number | null;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   @ApiPropertyOptional({ format: 'date-time' })
   recruitingStartAt?: string | null;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   @ApiPropertyOptional({ format: 'date-time' })
   applicationDeadline?: string | null;
 
@@ -132,26 +134,32 @@ export class UpdateCampaignDto {
   @IsArray()
   @IsEnum(ECreatorContent, { each: true })
   @ApiPropertyOptional({ enum: ECreatorContent, isArray: true })
-  creatorContentCategories?: ECreatorContent[];
+  creatorContentCategories?: ECreatorContent[] | null;
 
   @IsOptional()
   @IsArray()
   @IsEnum(ESocialPlatform, { each: true })
   @ApiPropertyOptional({ enum: ESocialPlatform, isArray: true })
-  creatorPlatforms?: ESocialPlatform[];
+  creatorPlatforms?: ESocialPlatform[] | null;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @ApiPropertyOptional({ minimum: 0 })
+  @Max(Number.MAX_SAFE_INTEGER)
+  @ApiPropertyOptional({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   creatorMinFollowers?: number | null;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
-  @ApiPropertyOptional({ minimum: 0, description: 'Unit: percent' })
+  @Max(100)
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 100,
+    description: 'Unit: percent',
+  })
   creatorMinEngagementRate?: number | null;
 
   @IsOptional()
@@ -159,7 +167,7 @@ export class UpdateCampaignDto {
   @IsString({ each: true })
   @ArrayMaxSize(63)
   @ApiPropertyOptional({ type: [String] })
-  creatorCities?: string[];
+  creatorCities?: string[] | null;
 
   @IsOptional()
   @IsString()
@@ -177,33 +185,39 @@ export class UpdateCampaignDto {
   @ApiPropertyOptional({ enum: EPricingModel })
   pricingModel?: EPricingModel | null;
 
-  // Tiền là integer VND. Nhận number cho tiện client, service ép sang string
-  // vì cột là bigint.
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @ApiPropertyOptional({ minimum: 0, description: 'VND, integer' })
+  @Max(Number.MAX_SAFE_INTEGER)
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: 'VND, integer',
+  })
   cashUnitPrice?: number | null;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @ApiPropertyOptional({ minimum: 0 })
+  @Max(Number.MAX_SAFE_INTEGER)
+  @ApiPropertyOptional({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   minCashUnitPrice?: number | null;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @ApiPropertyOptional({ minimum: 0 })
+  @Max(Number.MAX_SAFE_INTEGER)
+  @ApiPropertyOptional({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   maxCashUnitPrice?: number | null;
 
   @IsOptional()
-  @IsObject()
-  @ApiPropertyOptional({ description: 'description, quantity, delivery' })
-  productBenefit?: Record<string, unknown> | null;
+  @ValidateNested()
+  @Type(() => ProductBenefitDto)
+  @ApiPropertyOptional({ type: ProductBenefitDto, nullable: true })
+  productBenefit?: ProductBenefitDto | null;
 
   @IsOptional()
   @SanitizeText()
@@ -218,7 +232,7 @@ export class UpdateCampaignDto {
   usageRightsKind?: EUsageRightsKind | null;
 
   @IsOptional()
-  @IsDateString()
+  @IsDateString({ strict: true })
   @ApiPropertyOptional({ format: 'date-time' })
   usageRightsUntil?: string | null;
 
