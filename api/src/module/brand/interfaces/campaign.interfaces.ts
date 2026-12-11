@@ -14,9 +14,9 @@ import {
 export type { CampaignDeliverableDuration };
 
 export interface CampaignProductBenefit {
-  description: string;
-  quantity: number;
-  delivery: string;
+  description?: string | null;
+  quantity?: number | null;
+  delivery?: string | null;
 }
 
 /** Snapshot gửi trước khi có deliverableId không mang trường này: bên đọc phải xử lý thiếu. */

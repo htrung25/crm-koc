@@ -54,6 +54,7 @@ import {
 } from './constants/campaign.constants';
 import { CampaignTransitionService } from './campaign-transition.service';
 import { campaignWizardStep } from '../../common/util/campaign-wizard.util';
+import { firstBusinessCode } from '../../common/util/business-code.util';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
 import { CampaignAsset } from './entities/campaign-asset.entity';
@@ -275,7 +276,9 @@ export class CampaignService {
     }
 
     const patch = await this.toColumnPatch(dto);
-    const cashBudget = await this.computeCashBudget({ ...current, ...patch });
+    const merged = { ...current, ...patch };
+    await this.assertStorable(patch, merged);
+    const cashBudget = await this.computeCashBudget(merged);
 
     if (revise) {
       // Không có field core thì không có gì để duyệt lại: không đánh sập APPROVED vô ích.
@@ -343,6 +346,53 @@ export class CampaignService {
     return Object.keys(patch).filter(
       (field) => !CAMPAIGN_NON_CORE_FIELDS.includes(field),
     );
+  }
+
+  private async assertStorable(
+    patch: Partial<Campaign>,
+    merged: Campaign,
+  ): Promise<void> {
+    const errors: CampaignIssue[] = [];
+    if (
+      patch.categoryId &&
+      !(await this.categoryRepository.existsBy({ id: patch.categoryId }))
+    ) {
+      errors.push({
+        code: EBusinessCode[EBusinessCode.CAMPAIGN_CATEGORY_PROHIBITED],
+        fieldPath: 'categoryId',
+        message: 'category does not exist',
+      });
+    }
+
+    const min = this.toBigInt(merged.minCashUnitPrice);
+    const max = this.toBigInt(merged.maxCashUnitPrice);
+    if (min !== null && max !== null && max < min) {
+      errors.push({
+        code: EBusinessCode[EBusinessCode.CAMPAIGN_PRICE_RANGE_INVALID],
+        fieldPath: 'maxCashUnitPrice',
+        message: 'maximum price must not be lower than the minimum price',
+      });
+    }
+
+    // Ngày trong patch còn là chuỗi ISO, ngày từ DB là Date.
+    const { recruitingStartAt: start, applicationDeadline: deadline } = merged;
+    if (start && deadline && new Date(deadline) <= new Date(start)) {
+      errors.push({
+        code: 'minDate',
+        fieldPath: 'applicationDeadline',
+        message: 'application deadline must be after recruiting start',
+      });
+    }
+
+    if (!errors.length) return;
+    throw new UnprocessableEntityException({
+      businessCode: firstBusinessCode(errors),
+      message: 'campaign cannot be saved',
+      errors: errors.map((issue) => ({
+        ...issue,
+        wizardStep: campaignWizardStep(issue.fieldPath),
+      })),
+    });
   }
 
   // Trả đủ danh sách field core, không dừng ở field đầu.
@@ -652,8 +702,12 @@ export class CampaignService {
         issues.push(this.missing('maxCashUnitPrice'));
       }
     }
-    if (hasProduct && this.isBlank(campaign.productBenefit)) {
-      issues.push(this.missing('productBenefit'));
+    if (hasProduct) {
+      for (const key of ['description', 'quantity', 'delivery'] as const) {
+        if (this.isBlank(campaign.productBenefit?.[key])) {
+          issues.push(this.missing(`productBenefit.${key}`));
+        }
+      }
     }
 
     return issues;
@@ -971,6 +1025,14 @@ export class CampaignService {
     // DTO có sẵn mọi field = undefined (target ES2023): không lọc thì
     // { ...current, ...patch } đè giá trị thật và cash_budget bị tính thành null.
     const patch: Record<string, unknown> = definedOnly(rest);
+
+    for (const key of [
+      'creatorContentCategories',
+      'creatorPlatforms',
+      'creatorCities',
+    ] as const) {
+      if (patch[key] === null) patch[key] = [];
+    }
 
     for (const [key, value] of Object.entries({
       cashUnitPrice,
