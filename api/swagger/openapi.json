@@ -9183,6 +9183,26 @@
           "availableActions"
         ]
       },
+      "ProductBenefitDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "quantity": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1
+          },
+          "delivery": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          }
+        }
+      },
       "UpdateCampaignDto": {
         "type": "object",
         "properties": {
@@ -9309,11 +9329,13 @@
           },
           "creatorMinFollowers": {
             "type": "object",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "creatorMinEngagementRate": {
             "type": "object",
             "minimum": 0,
+            "maximum": 100,
             "description": "Unit: percent"
           },
           "creatorCities": {
@@ -9343,19 +9365,27 @@
           "cashUnitPrice": {
             "type": "object",
             "minimum": 0,
+            "maximum": 9007199254740991,
             "description": "VND, integer"
           },
           "minCashUnitPrice": {
             "type": "object",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "maxCashUnitPrice": {
             "type": "object",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 9007199254740991
           },
           "productBenefit": {
+            "nullable": true,
             "type": "object",
-            "description": "description, quantity, delivery"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductBenefitDto"
+              }
+            ]
           },
           "usageRightsScope": {
             "type": "object",
