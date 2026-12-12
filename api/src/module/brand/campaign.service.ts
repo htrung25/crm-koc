@@ -1055,27 +1055,28 @@ export class CampaignService {
       return null;
     }
 
-    let campaignId: string | null;
+    let campaignId: string | null = null;
     try {
       campaignId = await this.redis.get(
         redisKeys.campaignIdempotency(brandId, key),
       );
     } catch (error) {
-      // Redis hỏng thì mất khả năng khử trùng, nhưng không được vì thế mà
-      // không tạo được campaign.
       this.logger.warn(`đọc idempotency key hỏng: ${(error as Error).message}`);
-      return null;
     }
 
-    if (!campaignId) {
-      return null;
+    if (campaignId) {
+      return this.campaignRepository.findOne({
+        where: { id: campaignId, brandId },
+      });
     }
 
-    // Vẫn ràng brandId: key nằm trong không gian của brand nhưng đọc campaign
-    // thì không được tin mỗi id.
-    return this.campaignRepository.findOne({
-      where: { id: campaignId, brandId },
+    const stored = await this.campaignRepository.findOne({
+      where: { brandId, idempotencyKey: key },
     });
+    if (stored) {
+      await this.rememberIdempotencyKey(brandId, key, stored.id);
+    }
+    return stored;
   }
 
   async createCampaign(
