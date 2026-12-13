@@ -43,6 +43,9 @@ import { CampaignCategory } from '../brand/entities/campaign-category.entity';
 import { CampaignDeliverable } from '../brand/entities/campaign-deliverable.entity';
 import { CampaignAsset } from '../brand/entities/campaign-asset.entity';
 import { CampaignReviewSubmission } from '../brand/entities/campaign-review-submission.entity';
+import { findSnapshotAsset } from '../../common/util/campaign-asset.util';
+import { StorageService } from '../../infra/storage/storage.service';
+import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
 import {
   CampaignIssue,
   CampaignSnapshot,
@@ -80,6 +83,7 @@ export class CampaignReviewService {
     private readonly audit: AuditLogService,
     private readonly escrow: EscrowService,
     private readonly emailQueue: EmailQueueService,
+    private readonly storage: StorageService,
   ) {}
 
   async findQueue(
@@ -224,6 +228,21 @@ export class CampaignReviewService {
     if (!other)
       throw new NotFoundException(`revision ${target} does not exist`);
     return this.diffSnapshots(other.snapshot, submission.snapshot);
+  }
+
+  async readAsset(
+    submissionId: string,
+    kind: ECampaignAssetKind,
+    position: number,
+  ) {
+    const submission = await this.submissions.findOneBy({ id: submissionId });
+    if (!submission)
+      throw new NotFoundException('campaign review does not exist');
+    const asset = findSnapshotAsset(submission.snapshot, kind, position);
+    return {
+      asset,
+      streamResult: await this.storage.getStream(asset.storageKey),
+    };
   }
 
   @Transactional()
