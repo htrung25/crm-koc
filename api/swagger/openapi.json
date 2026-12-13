@@ -3074,7 +3074,7 @@
             "name": "Idempotency-Key",
             "required": false,
             "in": "header",
-            "description": "Client-generated string, uuid recommended. Lives 24 hours.",
+            "description": "Client-generated UUID v7, a new one per create intent; reuse it only to retry the same request. Bound to the created campaign permanently: replaying it returns that campaign, whatever its status.",
             "schema": {
               "type": "string"
             }

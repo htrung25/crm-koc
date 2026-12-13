@@ -18,8 +18,6 @@ export { REDIS_CLIENT };
 /** Prefix key tập trung một chỗ để tránh gõ nhầm rải rác trong code. */
 export const redisKeys = {
   account: (id: string) => `account:${id}`,
-  campaignIdempotency: (brandId: string, key: string) =>
-    `campaign:idem:${brandId}:${key}`,
 };
 
 @Global()
