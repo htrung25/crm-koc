@@ -23,6 +23,7 @@ import {
 import { Campaign } from './entities/campaign.entity';
 import { CampaignAsset } from './entities/campaign-asset.entity';
 import { CampaignReviewSubmission } from './entities/campaign-review-submission.entity';
+import { findSnapshotAsset } from '../../common/util/campaign-asset.util';
 import {
   CampaignAssetResponseDto,
   CampaignAssetsResponseDto,
@@ -268,24 +269,9 @@ export class CampaignAssetService {
     const submission = await this.dataSource
       .getRepository(CampaignReviewSubmission)
       .findOneBy({ id: submissionId, campaignId });
-    const asset = submission?.snapshot.assets.find(
-      (item) => item.kind === kind && item.position === position,
-    );
-    if (
-      !asset ||
-      typeof asset.storageKey !== 'string' ||
-      typeof asset.mimeType !== 'string' ||
-      typeof asset.sizeBytes !== 'number'
-    ) {
-      throw new NotFoundException('revision asset does not exist');
-    }
+    const asset = findSnapshotAsset(submission?.snapshot, kind, position);
     return {
-      asset: {
-        mimeType: asset.mimeType,
-        sizeBytes: asset.sizeBytes,
-        originalName:
-          typeof asset.originalName === 'string' ? asset.originalName : null,
-      },
+      asset,
       streamResult: await this.storage.getStream(asset.storageKey),
     };
   }

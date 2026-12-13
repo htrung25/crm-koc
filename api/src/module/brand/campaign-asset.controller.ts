@@ -27,14 +27,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { Readable } from 'node:stream';
 import { ERole } from '../../common/enum/roles.enum';
-import type { StorageStreamResult } from '../../infra/storage/storage.service';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { Roles } from '../../security/roles.decorator';
 import { RolesGuard } from '../../security/roles.guard';
 import type { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignAssetService } from './campaign-asset.service';
+import { toAssetStreamFile } from '../../common/util/campaign-asset.util';
 import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campaign-asset-upload.interceptor';
 import {
   CampaignAssetDeletedResponseDto,
@@ -151,7 +150,7 @@ export class CampaignAssetController {
     @Param('assetId', ParseUUIDPipe) assetId: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    return this.stream(
+    return toAssetStreamFile(
       await this.assets.read(request.user.id, campaignId, assetId),
       response,
     );
@@ -172,7 +171,7 @@ export class CampaignAssetController {
     @Query() query: CampaignAssetRevisionQueryDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
-    return this.stream(
+    return toAssetStreamFile(
       await this.assets.readRevision(
         request.user.id,
         campaignId,
@@ -182,25 +181,5 @@ export class CampaignAssetController {
       ),
       response,
     );
-  }
-
-  private stream(
-    payload: {
-      asset: {
-        originalName: string | null;
-        mimeType: string;
-        sizeBytes: number;
-      };
-      streamResult: StorageStreamResult;
-    },
-    response: Response,
-  ): StreamableFile {
-    response.setHeader('Cache-Control', 'private, no-store');
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(payload.streamResult.stream as Readable, {
-      type: payload.asset.mimeType,
-      length: payload.asset.sizeBytes,
-      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(payload.asset.originalName ?? 'asset').replace(/['()*]/g, (char) => '%' + char.charCodeAt(0).toString(16))}`,
-    });
   }
 }

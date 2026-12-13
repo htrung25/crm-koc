@@ -10,6 +10,7 @@ import {
   Query,
   Request,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -33,6 +34,8 @@ import { RolesGuard } from '../../security/roles.guard';
 import { IpWhitelistGuard } from './ip-whitelist.guard';
 import { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignReviewService } from './campaign-review.service';
+import { CampaignAssetRevisionQueryDto } from '../brand/dto/campaign-asset.dto';
+import { toAssetStreamFile } from '../../common/util/campaign-asset.util';
 import {
   CampaignDecisionDto,
   CampaignDecisionResponseDto,
@@ -118,6 +121,35 @@ export class CampaignReviewController {
       return undefined;
     }
     return changes;
+  }
+
+  @Get(':submissionId/asset')
+  @ApiOperation({
+    summary: 'Download an asset of the submitted revision',
+    description:
+      'Picks the file by kind and position from the submission snapshot, so ' +
+      'it is the file the brand submitted, even if the live campaign changed.',
+  })
+  @ApiOkResponse({
+    description: 'File stream',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiBadRequestResponse({ description: 'Invalid kind or position' })
+  @ApiUnauthorizedResponse({ description: 'Invalid or expired session' })
+  @ApiForbiddenResponse({ description: 'Admin role/IP required' })
+  @ApiNotFoundResponse({
+    description:
+      'Campaign review, asset in the snapshot, or file content does not exist',
+  })
+  async readAsset(
+    @Param('submissionId', ParseUUIDPipe) submissionId: string,
+    @Query() query: CampaignAssetRevisionQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    return toAssetStreamFile(
+      await this.reviews.readAsset(submissionId, query.kind, query.position),
+      response,
+    );
   }
 
   @Post(':submissionId/decision')
