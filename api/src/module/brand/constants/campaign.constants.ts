@@ -113,9 +113,6 @@ export const CAMPAIGN_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 /** 32^8 ≈ 1.1e12 nên đụng mã là hi hữu; vài lượt thử là quá đủ. */
 export const CAMPAIGN_CODE_MAX_ATTEMPTS = 5;
 
-/** Giữ khoá idempotency đủ lâu để bao trọn một phiên làm việc của brand. */
-export const CAMPAIGN_IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
-
 /** Nhóm trong system_configurations; đọc cả nhóm một lần bằng getByGroup. */
 export const CAMPAIGN_CONFIG_GROUP = 'campaign';
 
@@ -245,9 +242,6 @@ export const PLATFORM_CONTENT_TYPES: Record<
 };
 
 export const CAMPAIGN_IDEMPOTENCY_HEADER = 'Idempotency-Key';
-
-/** Header đi thẳng vào key Redis nên phải có trần, không nhận chuỗi tuỳ ý. */
-export const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 
 /** Enum là số nên thông điệp lỗi phải tự dịch, không thì FE nhận "2" trơ trọi. */
 export const CAMPAIGN_STATUS_LABEL: Record<ECampaignStatus, string> = {

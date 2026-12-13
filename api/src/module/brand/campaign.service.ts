@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,7 +12,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { v7 as uuidv7 } from 'uuid';
-import type { RedisClientType } from 'redis';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
 import { definedOnly } from '../../common/util/object.util';
 import {
@@ -28,7 +26,6 @@ import {
   EUsageRightsKind,
 } from '../../common/enum/campaign.enum';
 import { ESocialPlatform } from '../../common/enum/social-platform.enum';
-import { REDIS_CLIENT, redisKeys } from '../../infra/redis/redis.module';
 import { uniqueViolationOf } from '../../common/util/pg-error.util';
 import { fromCents, toCents } from '../../common/util/money.util';
 import {
@@ -39,7 +36,6 @@ import {
   CAMPAIGN_CODE_PREFIX,
   CAMPAIGN_CONFIG_GROUP,
   CAMPAIGN_CONFIG_KEY,
-  CAMPAIGN_IDEMPOTENCY_TTL_SECONDS,
   CAMPAIGN_LIST_FIELDS,
   CAMPAIGN_NON_CORE_FIELDS,
   CAMPAIGN_STATUS_LABEL,
@@ -98,8 +94,6 @@ export class CampaignService {
     private readonly campaignRepository: Repository<Campaign>,
     @InjectRepository(CampaignDeliverable)
     private readonly deliverableRepository: Repository<CampaignDeliverable>,
-    @Inject(REDIS_CLIENT)
-    private readonly redis: RedisClientType,
     @InjectRepository(CampaignAsset)
     private readonly assetRepository: Repository<CampaignAsset>,
     @InjectRepository(CampaignCategory)
@@ -1047,72 +1041,22 @@ export class CampaignService {
     return patch;
   }
 
-  private async findByIdempotencyKey(
-    brandId: string,
-    key?: string,
-  ): Promise<Campaign | null> {
-    if (!key) {
-      return null;
-    }
-
-    let campaignId: string | null;
-    try {
-      campaignId = await this.redis.get(
-        redisKeys.campaignIdempotency(brandId, key),
-      );
-    } catch (error) {
-      // Redis hỏng thì mất khả năng khử trùng, nhưng không được vì thế mà
-      // không tạo được campaign.
-      this.logger.warn(`đọc idempotency key hỏng: ${(error as Error).message}`);
-      return null;
-    }
-
-    if (!campaignId) {
-      return null;
-    }
-
-    // Vẫn ràng brandId: key nằm trong không gian của brand nhưng đọc campaign
-    // thì không được tin mỗi id.
-    return this.campaignRepository.findOne({
-      where: { id: campaignId, brandId },
-    });
-  }
-
   async createCampaign(
     brandId: string,
     idempotencyKey?: string,
   ): Promise<Campaign> {
-    const cached = await this.findByIdempotencyKey(brandId, idempotencyKey);
-    if (cached) {
-      return cached;
+    if (idempotencyKey) {
+      const existing = await this.campaignRepository.findOne({
+        where: { brandId, idempotencyKey },
+      });
+      if (existing) {
+        return existing;
+      }
     }
 
     await this.assertUnderLimit(brandId);
 
-    const campaign = await this.insertWithUniqueCode(brandId, idempotencyKey);
-    await this.rememberIdempotencyKey(brandId, idempotencyKey, campaign.id);
-
-    return campaign;
-  }
-
-  private async rememberIdempotencyKey(
-    brandId: string,
-    key: string | undefined,
-    campaignId: string,
-  ): Promise<void> {
-    if (!key) {
-      return;
-    }
-
-    try {
-      await this.redis.set(
-        redisKeys.campaignIdempotency(brandId, key),
-        campaignId,
-        { EX: CAMPAIGN_IDEMPOTENCY_TTL_SECONDS },
-      );
-    } catch (error) {
-      this.logger.warn(`ghi idempotency key hỏng: ${(error as Error).message}`);
-    }
+    return this.insertWithUniqueCode(brandId, idempotencyKey);
   }
 
   // Hàng rào mềm: tạo đồng thời có thể vượt trần vài đơn vị rồi khoá cứng.

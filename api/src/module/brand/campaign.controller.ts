@@ -32,6 +32,7 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { isUUID } from 'class-validator';
 import { ERole } from '../../common/enum/roles.enum';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { Roles } from '../../security/roles.decorator';
@@ -42,10 +43,7 @@ import type { CampaignDetail } from './campaign.service';
 import type { CampaignDeliverablesSync } from './interfaces/campaign-service.interfaces';
 import type { CampaignIssue } from './types/campaign.types';
 import { CampaignSubmitService } from './campaign-submit.service';
-import {
-  CAMPAIGN_IDEMPOTENCY_HEADER,
-  MAX_IDEMPOTENCY_KEY_LENGTH,
-} from './constants/campaign.constants';
+import { CAMPAIGN_IDEMPOTENCY_HEADER } from './constants/campaign.constants';
 import {
   CampaignTransitionResponseDto,
   CampaignVersionDto,
@@ -91,7 +89,10 @@ export class CampaignController {
   @ApiHeader({
     name: CAMPAIGN_IDEMPOTENCY_HEADER,
     required: false,
-    description: 'Client-generated string, uuid recommended. Lives 24 hours.',
+    description:
+      'Client-generated UUID v7, a new one per create intent; reuse it only to ' +
+      'retry the same request. Bound to the created campaign permanently: ' +
+      'replaying it returns that campaign, whatever its status.',
   })
   @ApiCreatedResponse({ type: CampaignCreatedResponseDto })
   @ApiUnauthorizedResponse({
@@ -460,17 +461,14 @@ export class CampaignController {
     return version;
   }
 
-  /* Header đi thẳng vào key Redis nên phải chặn độ dài, cùng lý do
-   * AppThrottlerGuard chặn email dài bất thường. Chuỗi rỗng coi như không gửi.
-   */
   private normalizeIdempotencyKey(raw?: string): string | undefined {
-    const key = raw?.trim();
+    const key = raw?.trim().toLowerCase();
     if (!key) {
       return undefined;
     }
-    if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    if (!isUUID(key, '7')) {
       throw new BadRequestException(
-        `${CAMPAIGN_IDEMPOTENCY_HEADER} must be at most ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+        `${CAMPAIGN_IDEMPOTENCY_HEADER} must be a UUID v7`,
       );
     }
     return key;
