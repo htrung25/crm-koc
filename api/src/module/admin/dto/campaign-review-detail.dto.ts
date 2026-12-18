@@ -6,6 +6,7 @@ import {
   EReviewSubmissionStatus,
   ECampaignStatus,
 } from '../../../common/enum/campaign.enum';
+import { CampaignFeedbackItemDto } from './campaign-decision.dto';
 
 export class CampaignReviewDiffQueryDto {
   @ApiProperty({
@@ -51,9 +52,11 @@ export class CampaignReviewSubmissionItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   reasonCode!: string | null;
+
+  @ApiProperty({ type: [CampaignFeedbackItemDto], nullable: true })
+  feedbackItems!: CampaignFeedbackItemDto[] | null;
 }
 
-/** Thông tin không nằm trong snapshot: mã, trạng thái hiện tại, tên brand. */
 export class CampaignReviewCampaignRefItemDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -144,6 +147,22 @@ export class CampaignReviewDetailResponseDto {
 
   @ApiProperty({ description: 'UI hint only; /decision enforces it' })
   isLatestRevision!: boolean;
+
+  @ApiProperty({
+    type: [CampaignReviewSubmissionItemDto],
+    description:
+      'Every revision of this campaign, oldest first, without snapshot',
+  })
+  history!: CampaignReviewSubmissionItemDto[];
+
+  @ApiProperty({ description: 'request_changes decisions used so far' })
+  changeRequestRoundsUsed!: number;
+
+  @ApiProperty({
+    description:
+      'request_changes allowed per campaign; beyond it /decision returns 7020',
+  })
+  maxChangeRequestRounds!: number;
 }
 
 export class CampaignReviewDiffItemDto {

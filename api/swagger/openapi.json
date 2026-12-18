@@ -8495,6 +8495,24 @@
           "campaign"
         ]
       },
+      "CampaignFeedbackItemDto": {
+        "type": "object",
+        "properties": {
+          "fieldPath": {
+            "type": "string",
+            "example": "deliverables[0].quantity",
+            "description": "Same path format as the review diff; must exist in the submitted snapshot"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "fieldPath",
+          "message"
+        ]
+      },
       "CampaignReviewSubmissionItemDto": {
         "type": "object",
         "properties": {
@@ -8546,6 +8564,13 @@
           "reasonCode": {
             "type": "string",
             "nullable": true
+          },
+          "feedbackItems": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignFeedbackItemDto"
+            }
           }
         },
         "required": [
@@ -8558,7 +8583,8 @@
           "decision",
           "decidedBy",
           "decidedAt",
-          "reasonCode"
+          "reasonCode",
+          "feedbackItems"
         ]
       },
       "CampaignReviewCampaignRefItemDto": {
@@ -8711,6 +8737,21 @@
           "isLatestRevision": {
             "type": "boolean",
             "description": "UI hint only; /decision enforces it"
+          },
+          "history": {
+            "description": "Every revision of this campaign, oldest first, without snapshot",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignReviewSubmissionItemDto"
+            }
+          },
+          "changeRequestRoundsUsed": {
+            "type": "number",
+            "description": "request_changes decisions used so far"
+          },
+          "maxChangeRequestRounds": {
+            "type": "number",
+            "description": "request_changes allowed per campaign; beyond it /decision returns 7020"
           }
         },
         "required": [
@@ -8720,7 +8761,10 @@
           "policy",
           "automatedChecks",
           "manualChecks",
-          "isLatestRevision"
+          "isLatestRevision",
+          "history",
+          "changeRequestRoundsUsed",
+          "maxChangeRequestRounds"
         ]
       },
       "CampaignReviewDiffItemDto": {
@@ -8756,24 +8800,6 @@
             "description": "Explicit manual review of a restricted category"
           }
         }
-      },
-      "CampaignFeedbackItemDto": {
-        "type": "object",
-        "properties": {
-          "fieldPath": {
-            "type": "string",
-            "example": "deliverables[0].quantity",
-            "description": "Same path format as the review diff; must exist in the submitted snapshot"
-          },
-          "message": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        },
-        "required": [
-          "fieldPath",
-          "message"
-        ]
       },
       "CampaignDecisionDto": {
         "type": "object",
