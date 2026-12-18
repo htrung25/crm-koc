@@ -326,7 +326,7 @@ export class CampaignReviewService {
       reasonCode: dto.reasonCode,
     });
     // Cùng transaction: ví không đủ thì duyệt rollback, campaign giữ PENDING.
-    if (budget && BigInt(budget) > 0n) {
+    if (budget) {
       await this.escrow.lock(current.brandId, current.id, budget);
     }
     // Dòng submission đang bị khoá FOR UPDATE và đã kiểm OPEN ở trên.
@@ -420,6 +420,17 @@ export class CampaignReviewService {
       'approve',
       now,
     );
+    const budget = content.campaign.cashBudget;
+    if (
+      (budget === null || BigInt(budget) <= 0n) &&
+      !errors.some((issue) => issue.fieldPath === 'cashBudget')
+    ) {
+      errors.push({
+        code: EBusinessCode[EBusinessCode.CAMPAIGN_CASH_BELOW_FLOOR],
+        fieldPath: 'cashBudget',
+        message: 'campaign budget must be greater than 0 to lock escrow',
+      });
+    }
     if (errors.length) this.rejectValidation(errors, submission);
     if (
       category?.policy === ECategoryPolicy.RESTRICTED &&
@@ -437,7 +448,7 @@ export class CampaignReviewService {
         ],
       });
     }
-    return content.campaign.cashBudget;
+    return budget;
   }
 
   private async assertChangeRequest(
