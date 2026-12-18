@@ -110,6 +110,7 @@ export class CampaignReviewService {
         'brand.brandName',
         'category.id',
         'category.name',
+        'category.policy',
       ])
       .where('submission.status = :open', {
         open: EReviewSubmissionStatus.OPEN,
