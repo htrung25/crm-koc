@@ -158,25 +158,26 @@ export class CampaignReviewService {
         })
       : null;
     const applied = submission.appliedPolicy;
-    const latest = await this.submissions.findOne({
+    const history = await this.submissions.find({
       where: { campaignId: campaign.id },
-      order: { revisionNumber: 'DESC' },
-      select: { id: true },
+      order: { revisionNumber: 'ASC' },
+      select: {
+        id: true,
+        revisionNumber: true,
+        campaignVersion: true,
+        status: true,
+        submittedAt: true,
+        submittedBy: true,
+        decision: true,
+        decidedBy: true,
+        decidedAt: true,
+        reasonCode: true,
+        feedbackItems: true,
+      },
     });
 
     return {
-      submission: {
-        id: submission.id,
-        revisionNumber: submission.revisionNumber,
-        campaignVersion: submission.campaignVersion,
-        status: submission.status,
-        submittedAt: submission.submittedAt,
-        submittedBy: submission.submittedBy,
-        decision: submission.decision,
-        decidedBy: submission.decidedBy,
-        decidedAt: submission.decidedAt,
-        reasonCode: submission.reasonCode,
-      },
+      submission: history.find((item) => item.id === submission.id)!,
       campaign: {
         id: campaign.id,
         code: campaign.code,
@@ -204,7 +205,12 @@ export class CampaignReviewService {
         category?.policy === ECategoryPolicy.RESTRICTED
           ? ['restrictedCategoryReviewed']
           : [],
-      isLatestRevision: latest?.id === submission.id,
+      isLatestRevision: history.at(-1)?.id === submission.id,
+      history,
+      changeRequestRoundsUsed: history.filter(
+        (item) => item.decision === EReviewDecision.REQUEST_CHANGES,
+      ).length,
+      maxChangeRequestRounds: MAX_CHANGE_REQUEST_ROUNDS,
     };
   }
 
