@@ -8394,11 +8394,21 @@
           },
           "name": {
             "type": "string"
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "allowed",
+              "restricted",
+              "prohibited"
+            ],
+            "description": "Current category policy, the one approve checks"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "policy"
         ]
       },
       "CampaignReviewCampaignItemDto": {
