@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ECategoryPolicy } from '../../../common/enum/campaign.enum';
 
 export class CampaignReviewBrandItemDto {
   @ApiProperty({ format: 'uuid' })
@@ -14,6 +15,12 @@ export class CampaignReviewCategoryItemDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({
+    enum: ECategoryPolicy,
+    description: 'Current category policy, the one approve checks',
+  })
+  policy!: ECategoryPolicy;
 }
 
 export class CampaignReviewCampaignItemDto {
@@ -42,7 +49,6 @@ export class CampaignReviewCampaignItemDto {
   category!: CampaignReviewCategoryItemDto | null;
 }
 
-/** Một dòng trong hàng chờ duyệt: id là submissionId để gọi /decision. */
 export class CampaignReviewItemDto {
   @ApiProperty({ format: 'uuid', description: 'Submission id for /decision' })
   id!: string;
