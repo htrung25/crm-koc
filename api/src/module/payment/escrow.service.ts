@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   Logger,
   UnprocessableEntityException,
@@ -59,7 +60,12 @@ export class EscrowService {
           { campaignId },
         )
         .execute();
-      if (!reopened.affected) return;
+      if (!reopened.affected) {
+        this.logger.error(`escrow inconsistent for campaign ${campaignId}`);
+        throw new ConflictException(
+          'campaign escrow already exists and is not closed empty',
+        );
+      }
     }
     if (!(await this.walletService.debit(brandId, amount, campaignId))) {
       throw this.insufficientBalance(amount);
