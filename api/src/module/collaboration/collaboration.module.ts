@@ -13,6 +13,7 @@ import { CollaborationService } from './collaboration.service';
 import { BrandCollaborationController } from './brand-collaboration.controller';
 import { CreatorCollaborationController } from './creator-collaboration.controller';
 import { CampaignDeliverable } from '../brand/entities/campaign-deliverable.entity';
+import { CampaignAsset } from '../brand/entities/campaign-asset.entity';
 import { CampaignApplication } from './entities/campaign-application.entity';
 import { CampaignApplicationService } from './campaign-application.service';
 import { CreatorCampaignController } from './creator-campaign.controller';
@@ -25,6 +26,7 @@ import { BrandCampaignApplicationController } from './brand-campaign-application
       AuthEntity,
       Campaign,
       CampaignDeliverable,
+      CampaignAsset,
       CampaignApplication,
       SocialAccount,
     ]),

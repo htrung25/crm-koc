@@ -76,14 +76,13 @@ export const CAMPAIGN_SORT_FIELDS = [
 // §1: non-core + operational, sửa tại chỗ khi APPROVED. Field không có ở đây (kể cả field thêm sau) là core.
 export const CAMPAIGN_NON_CORE_FIELDS: readonly string[] = [
   'title',
-  'keyMessage',
-  'sellingPoints',
-  'requiredHashtags',
-  'requiredMentions',
-  'requiredLinks',
   'creatorAudienceNote',
   'wizardStep',
 ];
+
+export const CAMPAIGN_ASSET_EDIT_RULE =
+  'APPROVED: every asset is core (422 7011), revise the campaign first. ' +
+  'Other non-editable statuses return 422 7001';
 
 export const EDITABLE_CAMPAIGN_STATUSES = [
   ECampaignStatus.DRAFT,

@@ -3353,7 +3353,7 @@
         ]
       },
       "patch": {
-        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent. The response adds warnings[]: what is still missing before submit, always with HTTP 200. APPROVED campaign: non-core fields (title, keyMessage, sellingPoints, requiredHashtags, requiredMentions, requiredLinks, creatorAudienceNote, wizardStep) are edited in place; any other field needs ?revise=true, which moves the campaign back to DRAFT and refunds its escrow.",
+        "description": "Absent field: left untouched. Field set to null: clears the previous value. Only wrong type, too long and invalid enum are rejected — missing data is normal for a draft. cashBudget is computed by the server and is rejected if sent. The response adds warnings[]: what is still missing before submit, always with HTTP 200. APPROVED campaign: non-core fields (title, creatorAudienceNote, wizardStep) are edited in place; any other field needs ?revise=true, which moves the campaign back to DRAFT and refunds its escrow.",
         "operationId": "CampaignController_update",
         "parameters": [
           {
@@ -3972,6 +3972,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "APPROVED: every asset is core (422 7011), revise the campaign first. Other non-editable statuses return 422 7001"
           }
         },
         "security": [
@@ -4028,6 +4031,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "APPROVED: every asset is core (422 7011), revise the campaign first. Other non-editable statuses return 422 7001"
           }
         },
         "security": [
@@ -4091,6 +4097,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "APPROVED: every asset is core (422 7011), revise the campaign first. Other non-editable statuses return 422 7001"
           }
         },
         "security": [
@@ -6209,7 +6218,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ campaign, deliverables, slots, myApplication }"
+            "description": "{ campaign, deliverables, slots, referenceFiles, myApplication }; referenceFiles are the current reference_file assets (id, position, originalName, mimeType, sizeBytes)"
           },
           "404": {
             "description": "Campaign does not exist or is not approved"
@@ -6221,6 +6230,54 @@
           }
         ],
         "summary": "Campaign brief with slots and your latest application",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/campaigns/{id}/reference-files/{assetId}": {
+      "get": {
+        "operationId": "CreatorCampaignController_readReferenceFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Campaign is not approved, or the asset is not a current reference file of it"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Download a current reference file of an approved campaign",
         "tags": [
           "Campaign Application"
         ]

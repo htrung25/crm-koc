@@ -9,7 +9,11 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import { EBusinessCode } from '../../common/enum/business-code.enum';
-import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
+import {
+  ECampaignAssetKind,
+  ECampaignStatus,
+} from '../../common/enum/campaign.enum';
+import { coreFieldLockedError } from '../../common/util/campaign-wizard.util';
 import { StorageObject } from '../../common/entities/storage-object.entity';
 import { EStorageObjectState } from '../../common/enum/storage-object-state.enum';
 import { StorageLedgerService } from '../../infra/storage/storage-ledger.service';
@@ -321,6 +325,8 @@ export class CampaignAssetService {
         message: 'campaign version has changed',
         version: campaign.version,
       });
+    if (campaign.status === ECampaignStatus.APPROVED)
+      throw coreFieldLockedError(['assets']);
     if (!EDITABLE_CAMPAIGN_STATUSES.includes(campaign.status))
       throw new UnprocessableEntityException({
         businessCode: EBusinessCode.CAMPAIGN_INVALID_TRANSITION,
