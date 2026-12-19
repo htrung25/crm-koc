@@ -1,9 +1,11 @@
 import type { Campaign } from '../../brand/entities/campaign.entity';
+import type { CampaignAsset } from '../../brand/entities/campaign-asset.entity';
 import type { CampaignDeliverable } from '../../brand/entities/campaign-deliverable.entity';
 import type {
   APPLICATION_LIST_FIELDS,
   OPEN_CAMPAIGN_DETAIL_FIELDS,
   OPEN_CAMPAIGN_LIST_FIELDS,
+  REFERENCE_FILE_FIELDS,
 } from '../constants/campaign-application.constants';
 import type { CampaignApplication } from '../entities/campaign-application.entity';
 
@@ -30,6 +32,7 @@ export interface OpenCampaignDetail {
   };
   deliverables: CampaignDeliverable[];
   slots: CampaignSlots;
+  referenceFiles: Pick<CampaignAsset, (typeof REFERENCE_FILE_FIELDS)[number]>[];
   /** Hồ sơ gần nhất của creator đang xem; null nếu chưa nộp. */
   myApplication: CampaignApplicationItem | null;
 }
