@@ -49,7 +49,10 @@ import {
   UNFINISHED_CAMPAIGN_STATUSES,
 } from './constants/campaign.constants';
 import { CampaignTransitionService } from './campaign-transition.service';
-import { campaignWizardStep } from '../../common/util/campaign-wizard.util';
+import {
+  campaignWizardStep,
+  coreFieldLockedError,
+} from '../../common/util/campaign-wizard.util';
 import { firstBusinessCode } from '../../common/util/business-code.util';
 import { Campaign } from './entities/campaign.entity';
 import { CampaignDeliverable } from './entities/campaign-deliverable.entity';
@@ -392,17 +395,7 @@ export class CampaignService {
   // Trả đủ danh sách field core, không dừng ở field đầu.
   private assertNoCoreFields(patch: Partial<Campaign>): void {
     const locked = this.coreFields(patch);
-    if (!locked.length) return;
-    throw new UnprocessableEntityException({
-      businessCode: EBusinessCode.CAMPAIGN_CORE_FIELD_LOCKED,
-      message: 'these fields require re-approval',
-      errors: locked.map((fieldPath) => ({
-        code: 'CAMPAIGN_CORE_FIELD_LOCKED',
-        fieldPath,
-        message: 'changing this field requires re-approval',
-        wizardStep: campaignWizardStep(fieldPath),
-      })),
-    });
+    if (locked.length) throw coreFieldLockedError(locked);
   }
 
   @Transactional()

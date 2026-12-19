@@ -14,7 +14,12 @@ import {
   ECampaignApplicationRejectReason,
   ECampaignApplicationStatus,
 } from '../../common/enum/campaign-application.enum';
-import { ECampaignStatus } from '../../common/enum/campaign.enum';
+import {
+  ECampaignAssetKind,
+  ECampaignStatus,
+} from '../../common/enum/campaign.enum';
+import { StorageService } from '../../infra/storage/storage.service';
+import { CampaignAsset } from '../brand/entities/campaign-asset.entity';
 import { ECollaborationStatus } from '../../common/enum/collaboration-status.enum';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import {
@@ -36,6 +41,7 @@ import {
   OPEN_CAMPAIGN_DETAIL_FIELDS,
   OPEN_CAMPAIGN_LIST_FIELDS,
   REAPPLY_COOLDOWN_HOURS,
+  REFERENCE_FILE_FIELDS,
 } from './constants/campaign-application.constants';
 import { OPEN_STATUSES } from './constants/collaboration.constants';
 import { ApplyCampaignDto } from './dto/apply-campaign.dto';
@@ -65,6 +71,9 @@ export class CampaignApplicationService {
     private readonly creatorProfileService: CreatorProfileService,
     private readonly collaborationService: CollaborationService,
     private readonly escrowService: EscrowService,
+    @InjectRepository(CampaignAsset)
+    private readonly assetRepository: Repository<CampaignAsset>,
+    private readonly storage: StorageService,
   ) {}
 
   // Chỉ campaign đang mở tuyển, sắp hết hạn trước.
@@ -122,30 +131,57 @@ export class CampaignApplicationService {
       throw new NotFoundException('campaign does not exist');
     }
 
-    const [deliverables, slots, myApplication] = await Promise.all([
-      this.deliverableRepository.find({
-        where: { campaignId: id },
-        order: { position: 'ASC' },
-      }),
-      this.slotsOf([found]),
-      this.applicationRepository
-        .createQueryBuilder('application')
-        .select(APPLICATION_LIST_FIELDS.map((f) => `application.${f}`))
-        .where('application.campaignId = :id', { id })
-        .andWhere('application.creatorId = :creatorId', { creatorId })
-        .orderBy('application.createdAt', 'DESC')
-        .getOne(),
-    ]);
+    const [deliverables, referenceFiles, slots, myApplication] =
+      await Promise.all([
+        this.deliverableRepository.find({
+          where: { campaignId: id },
+          order: { position: 'ASC' },
+        }),
+        this.assetRepository.find({
+          where: { campaignId: id, kind: ECampaignAssetKind.REFERENCE_FILE },
+          select: Object.fromEntries(
+            REFERENCE_FILE_FIELDS.map((field) => [field, true]),
+          ),
+          order: { position: 'ASC' },
+        }),
+        this.slotsOf([found]),
+        this.applicationRepository
+          .createQueryBuilder('application')
+          .select(APPLICATION_LIST_FIELDS.map((f) => `application.${f}`))
+          .where('application.campaignId = :id', { id })
+          .andWhere('application.creatorId = :creatorId', { creatorId })
+          .orderBy('application.createdAt', 'DESC')
+          .getOne(),
+      ]);
     const { brand, ...campaign } = found;
     return {
       campaign: { ...campaign, brandName: brand?.brandName ?? null },
       deliverables,
       slots: slots.get(id)!,
+      referenceFiles,
       myApplication,
     };
   }
 
-  // Khoá campaign để không lọt hồ sơ vào campaign vừa revise về DRAFT
+  async readReferenceFile(campaignId: string, assetId: string) {
+    const approved = await this.campaignRepository.existsBy({
+      id: campaignId,
+      status: ECampaignStatus.APPROVED,
+    });
+    const asset = approved
+      ? await this.assetRepository.findOneBy({
+          id: assetId,
+          campaignId,
+          kind: ECampaignAssetKind.REFERENCE_FILE,
+        })
+      : null;
+    if (!asset) throw new NotFoundException('reference file does not exist');
+    return {
+      asset,
+      streamResult: await this.storage.getStream(asset.storageKey),
+    };
+  }
+
   @Transactional()
   async apply(
     creatorId: string,

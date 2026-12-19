@@ -9,8 +9,12 @@ import {
   Post,
   Query,
   Request,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { toAssetStreamFile } from '../../common/util/campaign-asset.util';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -73,7 +77,9 @@ export class CreatorCampaignController {
       'Reload this before opening the application form: slots.remaining = 0 means full.',
   })
   @ApiOkResponse({
-    description: '{ campaign, deliverables, slots, myApplication }',
+    description:
+      '{ campaign, deliverables, slots, referenceFiles, myApplication }; ' +
+      'referenceFiles are the current reference_file assets (id, position, originalName, mimeType, sizeBytes)',
   })
   @ApiNotFoundResponse({
     description: 'Campaign does not exist or is not approved',
@@ -83,6 +89,29 @@ export class CreatorCampaignController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.applicationService.findOpenCampaign(request.user.id, id);
+  }
+
+  @Get('campaigns/:id/reference-files/:assetId')
+  @ApiOperation({
+    summary: 'Download a current reference file of an approved campaign',
+  })
+  @ApiOkResponse({
+    description: 'File stream',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Campaign is not approved, or the asset is not a current reference file of it',
+  })
+  async readReferenceFile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    return toAssetStreamFile(
+      await this.applicationService.readReferenceFile(id, assetId),
+      response,
+    );
   }
 
   @Post('campaigns/:id/applications')

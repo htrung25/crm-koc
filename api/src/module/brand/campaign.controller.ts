@@ -179,8 +179,7 @@ export class CampaignController {
       'missing data is normal for a draft. cashBudget is computed by the ' +
       'server and is rejected if sent. The response adds warnings[]: what ' +
       'is still missing before submit, always with HTTP 200. ' +
-      'APPROVED campaign: non-core fields (title, keyMessage, sellingPoints, ' +
-      'requiredHashtags, requiredMentions, requiredLinks, creatorAudienceNote, ' +
+      'APPROVED campaign: non-core fields (title, creatorAudienceNote, ' +
       'wizardStep) are edited in place; any other field needs ?revise=true, ' +
       'which moves the campaign back to DRAFT and refunds its escrow.',
   })

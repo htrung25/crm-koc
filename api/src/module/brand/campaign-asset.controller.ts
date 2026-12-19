@@ -25,6 +25,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ERole } from '../../common/enum/roles.enum';
@@ -33,6 +34,7 @@ import { Roles } from '../../security/roles.decorator';
 import { RolesGuard } from '../../security/roles.guard';
 import type { AuthenticatedAccount } from '../auth/types/authenticated.types';
 import { CampaignAssetService } from './campaign-asset.service';
+import { CAMPAIGN_ASSET_EDIT_RULE } from './constants/campaign.constants';
 import { toAssetStreamFile } from '../../common/util/campaign-asset.util';
 import { CampaignAssetUploadInterceptor } from '../../common/interceptors/campaign-asset-upload.interceptor';
 import {
@@ -95,6 +97,7 @@ export class CampaignAssetController {
     },
   })
   @ApiCreatedResponse({ type: CampaignAssetUploadedResponseDto })
+  @ApiUnprocessableEntityResponse({ description: CAMPAIGN_ASSET_EDIT_RULE })
   upload(
     @Request() request: { user: AuthenticatedAccount },
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
@@ -109,6 +112,7 @@ export class CampaignAssetController {
     summary: 'Reorder the complete list of one asset kind atomically',
   })
   @ApiOkResponse({ type: CampaignAssetsResponseDto })
+  @ApiUnprocessableEntityResponse({ description: CAMPAIGN_ASSET_EDIT_RULE })
   reorder(
     @Request() request: { user: AuthenticatedAccount },
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
@@ -122,6 +126,7 @@ export class CampaignAssetController {
     summary: 'Delete a current asset; historical objects are retained',
   })
   @ApiOkResponse({ type: CampaignAssetDeletedResponseDto })
+  @ApiUnprocessableEntityResponse({ description: CAMPAIGN_ASSET_EDIT_RULE })
   delete(
     @Request() request: { user: AuthenticatedAccount },
     @Param('campaignId', ParseUUIDPipe) campaignId: string,

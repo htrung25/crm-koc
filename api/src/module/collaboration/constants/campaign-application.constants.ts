@@ -65,3 +65,11 @@ export const OPEN_CAMPAIGN_DETAIL_FIELDS = [
   'usageRightsUntil',
   'cancellationPolicy',
 ] as const;
+
+export const REFERENCE_FILE_FIELDS = [
+  'id',
+  'position',
+  'originalName',
+  'mimeType',
+  'sizeBytes',
+] as const;
