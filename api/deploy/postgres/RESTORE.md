@@ -109,8 +109,9 @@ docker exec $PG sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select m
 
 1. Dựng VPS mới, cài Docker, tạo user `deploy`, provision lại `/srv/crm-koc/backup/`
    từ bản sao ngoài băng (bước 2 phần cài đặt; R2 token tạo mới được).
-2. Cập nhật `SSH_HOST` / `SSH_KNOWN_HOSTS` trong GitLab CI/CD variables.
-3. Operate > Environments > production > Re-deploy: job dựng Postgres rỗng + app.
+2. Cập nhật `SSH_HOST` / `SSH_KNOWN_HOSTS` trong GitHub: Settings > Environments > production > secrets.
+3. Actions > release > run của tag `v*` gần nhất > Re-run all jobs (run quá
+   30 ngày thì push tag `v*` mới): job dựng Postgres rỗng + app.
 4. Làm kịch bản B với file tải từ R2.
 5. Trỏ DNS sang IP mới, phát hành lại cert, cài lại cron.
 

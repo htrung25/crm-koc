@@ -18,6 +18,15 @@ api_image=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{
   | grep -m1 "^${api_tag_ref%:*}@")
 echo "api: $api_tag_ref -> $api_image"
 
+# Rollback chỉ lùi image, không lùi schema: phải có bản backup trước khi
+# api-migrate chạy. Lần deploy đầu chưa có Postgres thì bỏ qua.
+if docker inspect "crm-koc-${stack}-db-postgres-1" > /dev/null 2>&1; then
+  backup_log="$root/backup/$stack.log"
+  bash "$api_dir/postgres/backup.sh" "$stack" < /dev/null >> "$backup_log" 2>&1 \
+    || { echo "backup trước migration lỗi, dừng deploy. Xem $backup_log trên VPS" >&2; exit 1; }
+  echo "đã backup $stack trước migration"
+fi
+
 mv "$env_dir/.env.next" "$env_dir/.env"
 chmod 600 "$env_dir/.env"
 docker network inspect "${stack}_internal" > /dev/null 2>&1 \
@@ -58,7 +67,10 @@ ready() {
 # .last-good-image giữ nguyên image ref (đã có digest). File .last-good cũ chỉ
 # chứa tag GHCR nên không dùng lại.
 rollback() {
-  api_compose logs --tail 100 api api-worker api-migrate >&2 || true
+  # Log CI là public mà log app có OTP/email: giữ lại trên VPS, không in ra.
+  (umask 077 && api_compose logs --tail 200 api api-worker api-migrate \
+    > "$api_dir/last-failed.log" 2>&1) || true
+  echo "deploy lỗi, xem $api_dir/last-failed.log trên VPS" >&2
   if [ -n "${previous:-}" ]; then
     printf 'API_IMAGE=%s\nSTACK=%s\n' "$previous" "$stack" > "$api_dir/.env.deploy"
     api_compose up -d --remove-orphans
