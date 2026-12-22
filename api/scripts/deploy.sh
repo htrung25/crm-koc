@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Chạy trong job deploy:* (.gitlab/ci/release.yml). Biến lấy từ CI/CD variables
-# scope theo environment; SSH_PRIVATE_KEY và SSH_KNOWN_HOSTS là biến kiểu File.
+# Chạy trong job deploy (.github/workflows/release.yml). Biến lấy từ secrets và
+# variables của GitHub environment tương ứng.
 set -euo pipefail
 
 stack="${1:?usage: deploy.sh staging|prod}"
@@ -11,6 +11,7 @@ case "$stack" in
 esac
 
 required=(
+  IMAGE REGISTRY_USER REGISTRY_TOKEN
   SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
   DATABASE_USERNAME DATABASE_NAME CORS_ORIGIN
   SOCIAL_OAUTH_CALLBACK_BASE_URL STORAGE_ENDPOINT
@@ -102,21 +103,20 @@ SEPAY_BANK_ACCOUNT_NUMBER=${SEPAY_BANK_ACCOUNT_NUMBER:-}
 EOF
 node api/scripts/check-env.js --compare api/.env.example "$work/app.env"
 
-install -m 600 "$SSH_PRIVATE_KEY" "$work/id_deploy"
-ssh_opts=(-i "$work/id_deploy" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SSH_KNOWN_HOSTS")
+printf '%s\n' "$SSH_PRIVATE_KEY" > "$work/id_deploy"
+printf '%s\n' "$SSH_KNOWN_HOSTS" > "$work/known_hosts"
+ssh_opts=(-i "$work/id_deploy" -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$work/known_hosts")
 remote="$SSH_USER@$SSH_HOST"
 root=/srv/crm-koc
 
 ssh "${ssh_opts[@]}" "$remote" "mkdir -p $root/{$stack,api-$stack}"
-# tar qua ssh thay cho rsync: image node không có sẵn rsync.
 tar -C api/deploy -cf - . | ssh "${ssh_opts[@]}" "$remote" "tar -C $root/api-$stack -xf -"
 # Chưa đè .env thật: remote-deploy.sh chỉ thay sau khi kéo được image.
 ssh "${ssh_opts[@]}" "$remote" "umask 077 && cat > $root/$stack/.env.next" < "$work/app.env"
 
 # Job token chỉ sống trong lúc job chạy, đủ cho pull và rollback bên dưới.
-printf '%s' "$CI_REGISTRY_PASSWORD" | ssh "${ssh_opts[@]}" "$remote" \
-  "docker login '$CI_REGISTRY' -u '$CI_REGISTRY_USER' --password-stdin"
+printf '%s' "$REGISTRY_TOKEN" | ssh "${ssh_opts[@]}" "$remote" \
+  "docker login '${IMAGE%%/*}' -u '$REGISTRY_USER' --password-stdin"
 
-tag="sha-$CI_COMMIT_SHORT_SHA"
 ssh "${ssh_opts[@]}" "$remote" bash -s -- "$stack" \
-  "$CI_REGISTRY_IMAGE/api:$tag" "${KAFKA_STACK_ENABLED:-false}" < api/scripts/remote-deploy.sh
+  "$IMAGE" "${KAFKA_STACK_ENABLED:-false}" < api/scripts/remote-deploy.sh
