@@ -25,6 +25,7 @@ import { KycService } from '../kyc/kyc.service';
 import { DepositService } from '../payment/deposit.service';
 import { EscrowService } from '../payment/escrow.service';
 import { CampaignService } from './campaign.service';
+import type { CancelCampaignDto } from './dto/cancel-campaign.dto';
 import { CampaignTransitionService } from './campaign-transition.service';
 import {
   CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS,
@@ -74,7 +75,7 @@ export class CampaignSubmitService {
   async cancel(
     brandId: string,
     id: string,
-    expectedVersion: number,
+    dto: CancelCampaignDto,
   ): Promise<Campaign> {
     const campaign = await this.campaignRepository.findOne({
       where: { id, brandId },
@@ -83,13 +84,17 @@ export class CampaignSubmitService {
     if (!campaign) {
       throw new NotFoundException('campaign does not exist');
     }
+    const note = dto.note?.trim();
     return this.transitionService.apply({
       campaignId: id,
       brandId,
-      expectedVersion,
+      expectedVersion: dto.expectedVersion,
       expectedStatus: campaign.status,
       next: ECampaignStatus.CANCELLED,
       actor: { type: ECampaignActorType.BRAND, id: brandId },
+      patch: { cancelReasonCode: dto.reasonCode, cancelNote: note ?? null },
+      reasonCode: dto.reasonCode,
+      note,
     });
   }
 

@@ -168,6 +168,9 @@ export class Campaign {
   @Column({ type: 'varchar', length: 64, nullable: true })
   cancelReasonCode: string | null;
 
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  cancelNote: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

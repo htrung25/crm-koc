@@ -6,6 +6,7 @@ export const CAMPAIGN_STATUS = {
   REJECTED: 4,
   APPROVED: 5,
   CANCELLED: 6,
+  COMPLETED: 7,
 } as const;
 
 export type CampaignStatus =

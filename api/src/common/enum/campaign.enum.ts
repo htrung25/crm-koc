@@ -53,6 +53,16 @@ export enum ECampaignRejectReason {
   OTHER = 'other',
 }
 
+export enum ECampaignCancelReason {
+  BUDGET_CHANGED = 'budget_changed',
+  PLAN_CHANGED = 'plan_changed',
+  PRODUCT_UNAVAILABLE = 'product_unavailable',
+  CREATED_BY_MISTAKE = 'created_by_mistake',
+  DUPLICATE_CAMPAIGN = 'duplicate_campaign',
+  LOW_CREATOR_INTEREST = 'low_creator_interest',
+  OTHER = 'other',
+}
+
 export enum EReviewSubmissionStatus {
   OPEN = 'open',
   DECIDED = 'decided',

@@ -181,6 +181,8 @@ export const CAMPAIGN_REJECT_REASON_LABEL: Record<
 export const CAMPAIGN_REASON_RECRUITMENT_CLOSED = 'recruitment_closed';
 export const CAMPAIGN_REASON_CORE_REVISION = 'core_field_revision';
 
+export const CAMPAIGN_CANCEL_NOTE_MAX_LENGTH = 1000;
+
 /** Cột không thuộc nội dung nghiệp vụ nên không vào snapshot. */
 export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
   'id',
@@ -196,6 +198,7 @@ export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
   'cancelledAt',
   'completedAt',
   'cancelReasonCode',
+  'cancelNote',
   'createdAt',
   'updatedAt',
 ];

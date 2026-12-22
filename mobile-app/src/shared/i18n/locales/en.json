@@ -90,7 +90,8 @@
       "changesRequested": "Changes requested",
       "rejected": "Rejected",
       "approved": "Approved",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "completed": "Completed"
     },
     "overview": {
       "eyebrow": "OVERVIEW",
