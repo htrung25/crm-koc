@@ -3604,7 +3604,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CampaignVersionDto"
+                "$ref": "#/components/schemas/CancelCampaignDto"
               }
             }
           }
@@ -9728,6 +9728,44 @@
           "version",
           "revisionNumber",
           "submittedAt"
+        ]
+      },
+      "ECampaignCancelReason": {
+        "type": "string",
+        "enum": [
+          "budget_changed",
+          "plan_changed",
+          "product_unavailable",
+          "created_by_mistake",
+          "duplicate_campaign",
+          "low_creator_interest",
+          "other"
+        ]
+      },
+      "CancelCampaignDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the client holds"
+          },
+          "reasonCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignCancelReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Free-text detail, required when reasonCode is other"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reasonCode"
         ]
       },
       "CampaignTransitionResponseDto": {

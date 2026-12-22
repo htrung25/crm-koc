@@ -56,6 +56,7 @@ import {
 import { CampaignFilterDto } from './dto/campaign-filter.dto';
 import { CampaignListItemDto } from './dto/campaign-list-item.dto';
 import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
+import { CancelCampaignDto } from './dto/cancel-campaign.dto';
 import { CampaignSubmittedResponseDto } from './dto/submit-campaign.dto';
 import { SyncDeliverablesDto } from './dto/sync-deliverables.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
@@ -327,13 +328,9 @@ export class CampaignController {
   async cancel(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CampaignVersionDto,
+    @Body() dto: CancelCampaignDto,
   ): Promise<CampaignTransitionResponseDto> {
-    const campaign = await this.submitService.cancel(
-      request.user.id,
-      id,
-      dto.expectedVersion,
-    );
+    const campaign = await this.submitService.cancel(request.user.id, id, dto);
     return {
       id: campaign.id,
       status: campaign.status,
