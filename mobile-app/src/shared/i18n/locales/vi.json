@@ -90,7 +90,8 @@
       "changesRequested": "Cần sửa",
       "rejected": "Bị từ chối",
       "approved": "Đã duyệt",
-      "cancelled": "Đã huỷ"
+      "cancelled": "Đã huỷ",
+      "completed": "Hoàn tất"
     },
     "overview": {
       "eyebrow": "TỔNG QUAN",

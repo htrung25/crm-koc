@@ -14,6 +14,7 @@ export const STATUS_KEY: Record<CampaignStatus, string> = {
   [CAMPAIGN_STATUS.REJECTED]: 'rejected',
   [CAMPAIGN_STATUS.APPROVED]: 'approved',
   [CAMPAIGN_STATUS.CANCELLED]: 'cancelled',
+  [CAMPAIGN_STATUS.COMPLETED]: 'completed',
 };
 
 export const STATUS_TONE: Record<CampaignStatus, StatusBadgeTone> = {
@@ -23,6 +24,7 @@ export const STATUS_TONE: Record<CampaignStatus, StatusBadgeTone> = {
   [CAMPAIGN_STATUS.REJECTED]: 'danger',
   [CAMPAIGN_STATUS.APPROVED]: 'success',
   [CAMPAIGN_STATUS.CANCELLED]: 'neutral',
+  [CAMPAIGN_STATUS.COMPLETED]: 'neutral',
 };
 
 export function parseStatus(value: string | undefined): CampaignStatus | null {
