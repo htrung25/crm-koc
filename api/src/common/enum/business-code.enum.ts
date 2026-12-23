@@ -86,6 +86,8 @@ export enum EBusinessCode {
   CAMPAIGN_HAS_CREATORS = 7024,
   /** Admin đang tạm dừng campaign: hợp tác đứng yên tới khi mở lại. */
   CAMPAIGN_SUSPENDED = 7025,
+  /** Đơn giá campaign đã đổi (revise rồi duyệt lại) so với giá creator đang thấy. */
+  CAMPAIGN_PRICE_CHANGED = 7026,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,
@@ -106,4 +108,6 @@ export enum EBusinessCode {
 
   /** Còn đề xuất giá chưa chốt: phải chấp nhận/huỷ trước khi bắt đầu. */
   COLLABORATION_PRICE_PROPOSAL_OPEN = 9000,
+  /** Giá đề xuất đã đổi so với giá người chấp nhận đang thấy. */
+  COLLABORATION_PRICE_CHANGED = 9001,
 }

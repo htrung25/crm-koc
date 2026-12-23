@@ -5833,7 +5833,7 @@
     },
     "/brand/collaborations/{id}/status": {
       "patch": {
-        "description": "Brand duyệt bài (submitted -> completed), trả bài về (submitted -> active), huỷ, hoặc mở tranh chấp. Nhận việc và nộp bài là quyền creator.",
+        "description": "Brand approves submissions (submitted -> completed), returns submissions (submitted) -> active), cancel, or open a dispute. Accepting tasks and submitting work are the creator is rights.",
         "operationId": "BrandCollaborationController_updateStatus",
         "parameters": [
           {
@@ -5898,7 +5898,7 @@
     },
     "/brand/collaborations/{id}/price-proposal": {
       "post": {
-        "description": "Không thấp hơn giá campaign. Đề xuất mới đè đề xuất cũ; creator chấp nhận thì giá mới có hiệu lực.",
+        "description": "The new price cannot be lower than the campaign price. The new proposal overrides the previous one; if accepted by the creator, the new price becomes effective.",
         "operationId": "BrandCollaborationController_proposePrice",
         "parameters": [
           {
@@ -5991,7 +5991,7 @@
     },
     "/brand/collaborations/{id}/price-proposal/accept": {
       "post": {
-        "description": "Phần chênh so với giá cũ bị trừ thêm từ ví vào ký quỹ campaign (giảm giá thì hoàn lại).",
+        "description": "The difference from the previous price is deducted from your wallet and added to the campaign margin (or refunded, in the case of a price reduction).",
         "operationId": "BrandCollaborationController_acceptPrice",
         "parameters": [
           {
@@ -6003,6 +6003,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptPriceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -6016,6 +6026,9 @@
           },
           "404": {
             "description": "Collaboration not found, or not yours"
+          },
+          "409": {
+            "description": "Proposed price changed (9001, current proposedPrice in body)"
           },
           "422": {
             "description": "No proposal, own proposal, wallet cannot cover the difference, or campaign is suspended (7025)"
@@ -6376,6 +6389,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptPriceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -6389,6 +6412,9 @@
           },
           "404": {
             "description": "Collaboration not found, or not yours"
+          },
+          "409": {
+            "description": "Proposed price changed (9001, current proposedPrice in body)"
           },
           "422": {
             "description": "No proposal, own proposal, brand wallet cannot cover the difference, or campaign is suspended (7025)"
@@ -6593,13 +6619,13 @@
             }
           },
           "400": {
-            "description": "The campaign is your own"
+            "description": "Invalid body (expectedCashUnitPrice is required), or the campaign is your own"
           },
           "404": {
             "description": "Campaign or creator profile not found"
           },
           "409": {
-            "description": "You already have a pending application or an open collaboration in this campaign"
+            "description": "You already have a pending application or an open collaboration in this campaign, or its price is no longer expectedCashUnitPrice (7026, current cashUnitPrice in body)"
           },
           "422": {
             "description": "Recruiting not started (7017), deadline passed (7015), campaign full (7016), rejected by the brand less than 72h ago (7023, retryAt in body), campaign has no escrow (8200), or you do not meet its criteria (7018, errors[] lists why)"
@@ -10781,6 +10807,20 @@
           "price"
         ]
       },
+      "AcceptPriceDto": {
+        "type": "object",
+        "properties": {
+          "expectedPrice": {
+            "type": "number",
+            "minimum": 1,
+            "example": 2000000,
+            "description": "Proposed price currently shown to the user"
+          }
+        },
+        "required": [
+          "expectedPrice"
+        ]
+      },
       "CampaignSlotsDto": {
         "type": "object",
         "properties": {
@@ -10902,12 +10942,21 @@
       "ApplyCampaignDto": {
         "type": "object",
         "properties": {
+          "expectedCashUnitPrice": {
+            "type": "number",
+            "minimum": 1,
+            "example": 1000000,
+            "description": "cashUnitPrice currently shown to the creator"
+          },
           "message": {
             "type": "string",
             "maxLength": 2000,
             "description": "Introduction message to the brand"
           }
-        }
+        },
+        "required": [
+          "expectedCashUnitPrice"
+        ]
       },
       "ECampaignApplicationStatus": {
         "type": "number",

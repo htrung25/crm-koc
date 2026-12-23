@@ -36,6 +36,7 @@ import { CollaborationDto } from './dto/collaboration.dto';
 import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
 import { UpdateCollaborationStatusDto } from './dto/update-collaboration-status.dto';
 import { ProposePriceDto } from './dto/propose-price.dto';
+import { AcceptPriceDto } from './dto/accept-price.dto';
 import { CollaborationActor } from './types/collaboration.types';
 
 @ApiTags('Collaboration')
@@ -131,6 +132,9 @@ export class CreatorCollaborationController {
   @ApiOperation({ summary: "Accept the brand's proposed price" })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
+  @ApiConflictResponse({
+    description: 'Proposed price changed (9001, current proposedPrice in body)',
+  })
   @ApiUnprocessableEntityResponse({
     description:
       'No proposal, own proposal, brand wallet cannot cover the difference, or campaign is suspended (7025)',
@@ -138,8 +142,13 @@ export class CreatorCollaborationController {
   async acceptPrice(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AcceptPriceDto,
   ) {
-    return this.collaborationService.acceptPrice(this.actor(request.user), id);
+    return this.collaborationService.acceptPrice(
+      this.actor(request.user),
+      id,
+      dto.expectedPrice,
+    );
   }
 
   @Delete('/:id/price-proposal')

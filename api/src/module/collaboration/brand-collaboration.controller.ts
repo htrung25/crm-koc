@@ -38,6 +38,7 @@ import { CollaborationFilterDto } from './dto/collaboration-filter.dto';
 import { CreateCollaborationDto } from './dto/create-collaboration.dto';
 import { UpdateCollaborationStatusDto } from './dto/update-collaboration-status.dto';
 import { ProposePriceDto } from './dto/propose-price.dto';
+import { AcceptPriceDto } from './dto/accept-price.dto';
 import { CollaborationActor } from './types/collaboration.types';
 
 @ApiTags('Collaboration')
@@ -102,8 +103,8 @@ export class BrandCollaborationController {
   @ApiOperation({
     summary: 'Move a collaboration to the next status',
     description:
-      'Brand duyệt bài (submitted -> completed), trả bài về (submitted -> ' +
-      'active), huỷ, hoặc mở tranh chấp. Nhận việc và nộp bài là quyền creator.',
+      'Brand approves submissions (submitted -> completed), returns submissions (submitted) -> ' +
+      'active), cancel, or open a dispute. Accepting tasks and submitting work are the creator is rights.',
   })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiBadRequestResponse({
@@ -144,7 +145,7 @@ export class BrandCollaborationController {
   @ApiOperation({
     summary: 'Propose a new price while the collaboration is pending',
     description:
-      'Không thấp hơn giá campaign. Đề xuất mới đè đề xuất cũ; creator chấp nhận thì giá mới có hiệu lực.',
+      'The new price cannot be lower than the campaign price. The new proposal overrides the previous one; if accepted by the creator, the new price becomes effective.',
   })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
@@ -169,10 +170,13 @@ export class BrandCollaborationController {
   @ApiOperation({
     summary: "Accept the creator's proposed price",
     description:
-      'Phần chênh so với giá cũ bị trừ thêm từ ví vào ký quỹ campaign (giảm giá thì hoàn lại).',
+      'The difference from the previous price is deducted from your wallet and added to the campaign margin (or refunded, in the case of a price reduction).',
   })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
+  @ApiConflictResponse({
+    description: 'Proposed price changed (9001, current proposedPrice in body)',
+  })
   @ApiUnprocessableEntityResponse({
     description:
       'No proposal, own proposal, wallet cannot cover the difference, or campaign is suspended (7025)',
@@ -180,8 +184,13 @@ export class BrandCollaborationController {
   async acceptPrice(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AcceptPriceDto,
   ) {
-    return this.collaborationService.acceptPrice(this.actor(request.user), id);
+    return this.collaborationService.acceptPrice(
+      this.actor(request.user),
+      id,
+      dto.expectedPrice,
+    );
   }
 
   @Delete('/:id/price-proposal')
