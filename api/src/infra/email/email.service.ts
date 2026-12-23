@@ -229,6 +229,41 @@ export class EmailService {
     });
   }
 
+  async sendCampaignSuspension(opts: {
+    to: string;
+    displayName: string;
+    campaignCode: string;
+    title: string;
+    outcome: string;
+    details: string[];
+  }): Promise<void> {
+    const content = `
+      <p style="margin:0 0 16px;font-size:16px;color:#111827;">Hello <strong>${escapeHtml(opts.displayName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">
+        Campaign <strong>${escapeHtml(opts.campaignCode)}</strong> (${escapeHtml(opts.title)}) ${escapeHtml(opts.outcome)}.
+      </p>
+      ${opts.details
+        .map(
+          (line) =>
+            `<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.6;">${escapeHtml(line)}</p>`,
+        )
+        .join('')}
+    `;
+
+    await sgMail.send({
+      from: this.from,
+      to: opts.to,
+      subject: `[CRM-KOC] Campaign ${opts.campaignCode} ${opts.outcome}`,
+      text: [
+        `Hello ${opts.displayName},`,
+        `Campaign ${opts.campaignCode} (${opts.title}) ${opts.outcome}.`,
+        ...opts.details,
+        'Best regards,\nCRM-KOC System',
+      ].join('\n\n'),
+      html: this.getBaseHtml(content),
+    });
+  }
+
   async sendWithdrawalOverdue(opts: {
     to: string[];
     transactionCode: string;

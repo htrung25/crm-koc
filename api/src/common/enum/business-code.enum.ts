@@ -84,6 +84,8 @@ export enum EBusinessCode {
   CAMPAIGN_REAPPLY_COOLDOWN = 7023,
   /** ?revise=true khi campaign đã có collab (khác CANCELLED) hoặc hồ sơ chờ. */
   CAMPAIGN_HAS_CREATORS = 7024,
+  /** Admin đang tạm dừng campaign: hợp tác đứng yên tới khi mở lại. */
+  CAMPAIGN_SUSPENDED = 7025,
 
   /** Số tiền rút lớn hơn available_balance, hoặc account chưa có ví. */
   WITHDRAWAL_INSUFFICIENT_BALANCE = 8000,

@@ -6,6 +6,7 @@ export enum ECampaignStatus {
   APPROVED = 5,
   CANCELLED = 6,
   COMPLETED = 7,
+  SUSPENDED = 8,
 }
 
 export enum ECampaignObjective {
@@ -61,6 +62,11 @@ export enum ECampaignCancelReason {
   DUPLICATE_CAMPAIGN = 'duplicate_campaign',
   LOW_CREATOR_INTEREST = 'low_creator_interest',
   OTHER = 'other',
+}
+
+export enum ECampaignSuspendReason {
+  POLICY_VIOLATION = 'policy_violation',
+  FRAUD_SUSPECTED = 'fraud_suspected',
 }
 
 export enum EReviewSubmissionStatus {

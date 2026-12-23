@@ -22,8 +22,14 @@ import {
   CAMPAIGN_REASON_RECRUITMENT_CLOSED,
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_TRANSITIONS,
+  MAX_CAMPAIGN_SUSPENSION_DAYS,
   RUNNING_COLLABORATION_STATUSES,
 } from './constants/campaign.constants';
+import {
+  EAdminNotificationResource,
+  EAdminNotificationType,
+} from '../../common/enum/admin-notification.enum';
+import { notifyAdmins } from '../admin/util/admin-notification.util';
 import { EXPIRED_ESCROW_BATCH } from '../payment/constants/payment.constants';
 import { EscrowService } from '../payment/escrow.service';
 import { Campaign } from './entities/campaign.entity';
@@ -345,11 +351,59 @@ export class CampaignTransitionService {
         pending: ECampaignApplicationStatus.PENDING,
       })
       .andWhere(
-        `campaign_id IN (SELECT "id" FROM "campaigns" WHERE "status" <> :approved OR "application_deadline" <= now())`,
-        { approved: ECampaignStatus.APPROVED },
+        // Đang tạm dừng thì giữ hồ sơ: mở lại sẽ lùi hạn tuyển.
+        `campaign_id IN (SELECT "id" FROM "campaigns" WHERE "status" <> :suspended AND ("status" <> :approved OR "application_deadline" <= now()))`,
+        {
+          approved: ECampaignStatus.APPROVED,
+          suspended: ECampaignStatus.SUSPENDED,
+        },
       )
       .execute();
     return result.affected ?? 0;
+  }
+
+  // Job: nhắc admin mỗi ngày một lần khi campaign tạm dừng quá hạn điều tra.
+  @Transactional()
+  async remindOverdueSuspensions(): Promise<void> {
+    const [rows] = await this.campaignRepository.query<
+      [
+        { id: string; code: string; title: string; suspended_at: Date }[],
+        number,
+      ]
+    >(
+      `
+      UPDATE "campaigns" SET "suspension_reminded_at" = now()
+       WHERE "id" IN (
+         SELECT "id" FROM "campaigns"
+          WHERE "status" = $1
+            AND "suspended_at" <= now() - make_interval(days => $2::int)
+            AND ("suspension_reminded_at" IS NULL
+                 OR "suspension_reminded_at" <= now() - interval '1 day')
+          ORDER BY "suspended_at"
+          LIMIT $3
+          FOR UPDATE SKIP LOCKED
+       )
+      RETURNING "id", "code", "title", "suspended_at"
+      `,
+      [
+        ECampaignStatus.SUSPENDED,
+        MAX_CAMPAIGN_SUSPENSION_DAYS,
+        EXPIRED_ESCROW_BATCH,
+      ],
+    );
+    await notifyAdmins(
+      this.campaignRepository,
+      rows.map((row) => ({
+        type: EAdminNotificationType.CAMPAIGN_SUSPENSION_OVERDUE,
+        resourceType: EAdminNotificationResource.CAMPAIGN,
+        resourceId: row.id,
+        payload: {
+          code: row.code,
+          title: row.title,
+          suspendedAt: row.suspended_at,
+        },
+      })),
+    );
   }
 
   private async cancelPendingCollaborations(campaignId: string): Promise<void> {

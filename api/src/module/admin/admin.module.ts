@@ -1,3 +1,5 @@
+import { AdminCampaignController } from './admin-campaign.controller';
+import { AdminCampaignService } from './admin-campaign.service';
 import { CampaignReviewController } from './campaign-review.controller';
 import { CampaignReviewService } from './campaign-review.service';
 import { BrandModule } from '../brand/brand.module';
@@ -73,6 +75,7 @@ import { AdminNotification } from './entities/admin-notification.entity';
     SystemConfigurationController,
     AuditLogController,
     CampaignReviewController,
+    AdminCampaignController,
   ],
   providers: [
     AdminService,
@@ -82,6 +85,7 @@ import { AdminNotification } from './entities/admin-notification.entity';
     SuperAdminGuard,
     AuditLogService,
     CampaignReviewService,
+    AdminCampaignService,
     AdminCollaborationService,
     AdminWithdrawalService,
     AdminNotificationService,

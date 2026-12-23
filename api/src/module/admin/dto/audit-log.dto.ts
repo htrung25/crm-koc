@@ -52,6 +52,16 @@ export class AuditLogListItemDto {
   createdAt: Date;
 }
 
+export class AuditLogDetailDto extends AuditLogListItemDto {
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    nullable: true,
+    description: 'Extra data of the event, keys depend on the action',
+  })
+  metadata: Record<string, unknown> | null;
+}
+
 export class AuditLogFilterDto extends PaginationDto {
   // Dưới 3 ký tự thì GIN pg_trgm không dựng nổi trigram và câu truy vấn rơi về
   // seq scan toàn bảng. Chặn ở đây rẻ hơn nhiều so với để nó chạy.

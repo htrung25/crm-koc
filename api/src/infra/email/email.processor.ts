@@ -4,7 +4,7 @@ import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DelayedError, type Job, Queue } from 'bullmq';
-import { IsNull, Raw, Repository } from 'typeorm';
+import { IsNull, MoreThan, Raw, Repository } from 'typeorm';
 import { EmailService } from './email.service';
 import { EmailQueueService } from './email-queue.service';
 import { repeatableJobOptions } from '../queue/job-options';
@@ -20,6 +20,7 @@ import { SystemConfigurationService } from '../../module/system-configuration/sy
 import {
   JOB_RECONCILE_DECISION_EMAILS,
   JOB_SEND_CAMPAIGN_DECISION,
+  JOB_SEND_CAMPAIGN_SUSPENSION,
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
   JOB_SEND_WITHDRAWAL_OVERDUE,
@@ -29,6 +30,7 @@ import {
 } from '../queue/queue-names';
 import type {
   CampaignDecisionEmailJob,
+  CampaignSuspensionEmailJob,
   SendKycStatusJob,
   SendOtpJob,
   WithdrawalEmailJob,
@@ -39,12 +41,16 @@ import { EAdminRole } from '../../module/admin/constants/admin-roles.enum';
 import { BLOCKED_ACCOUNT_STATUSES } from '../../common/constants/account.constants';
 import {
   ECampaignRejectReason,
+  ECampaignStatus,
   EReviewSubmissionStatus,
 } from '../../common/enum/campaign.enum';
+import { Campaign } from '../../module/brand/entities/campaign.entity';
+import { CampaignStatusHistory } from '../../module/brand/entities/campaign-status-history.entity';
 import { CampaignReviewSubmission } from '../../module/brand/entities/campaign-review-submission.entity';
 import {
   CAMPAIGN_DECISION_EMAIL,
   CAMPAIGN_REJECT_REASON_LABEL,
+  CAMPAIGN_SUSPEND_REASON_LABEL,
   NON_RESUBMITTABLE_REJECT_REASONS,
 } from '../../module/brand/constants/campaign.constants';
 
@@ -80,6 +86,10 @@ export class EmailProcessor
     private readonly reviewRepository: Repository<CampaignReviewSubmission>,
     private readonly emailQueue: EmailQueueService,
     @InjectQueue(QUEUE_EMAIL) private readonly queue: Queue,
+    @InjectRepository(Campaign)
+    private readonly campaignRepository: Repository<Campaign>,
+    @InjectRepository(CampaignStatusHistory)
+    private readonly historyRepository: Repository<CampaignStatusHistory>,
   ) {
     super();
     this.otpTtlSeconds = Number(configService.get('OTP_TTL_SECONDS', 300));
@@ -119,6 +129,8 @@ export class EmailProcessor
         return this.sendWithdrawalOverdue(job);
       case JOB_SEND_CAMPAIGN_DECISION:
         return this.sendCampaignDecision(job);
+      case JOB_SEND_CAMPAIGN_SUSPENSION:
+        return this.sendCampaignSuspension(job);
       case JOB_RECONCILE_DECISION_EMAILS:
         return this.reconcileDecisionEmails();
       default:
@@ -328,6 +340,67 @@ export class EmailProcessor
       feedbackItems: submission.feedbackItems ?? [],
     });
     await this.markDecisionNotified(submissionId);
+  }
+
+  private async sendCampaignSuspension(job: Job): Promise<void> {
+    const { campaignId, accountId, version, status } =
+      job.data as CampaignSuspensionEmailJob;
+    // Job bị hoãn lâu mà campaign đã tạm dừng lại lần nữa: chỉ báo lần mới nhất.
+    const superseded = await this.historyRepository.existsBy({
+      campaignId,
+      toStatus: ECampaignStatus.SUSPENDED,
+      afterVersion: MoreThan(version),
+    });
+    if (superseded) return;
+    const campaign = await this.campaignRepository.findOne({
+      where: { id: campaignId, status },
+      select: {
+        id: true,
+        brandId: true,
+        code: true,
+        title: true,
+        suspendReasonCode: true,
+        suspendNote: true,
+      },
+    });
+    if (!campaign) return;
+    const account = await this.accountRepository.findOne({
+      where: { id: accountId },
+      select: { email: true, name: true },
+    });
+    if (!account?.email) {
+      this.logger.warn(`account ${accountId} has no email for suspension`);
+      return;
+    }
+
+    const suspended = status === ECampaignStatus.SUSPENDED;
+    const isBrand = accountId === campaign.brandId;
+    const details = suspended
+      ? [
+          'All work on this campaign is on hold while our team reviews it. Content cannot be submitted or approved until it is resumed.',
+          'The escrowed budget stays held during the review. If the campaign resumes, open deadlines are extended by the time it was suspended.',
+        ]
+      : [
+          'Work can continue. Deadlines that were still open have been extended by the time the campaign was suspended.',
+        ];
+    // Lý do chỉ gửi brand: đang điều tra, chưa kết luận để báo creator.
+    if (suspended && isBrand) {
+      if (campaign.suspendReasonCode) {
+        details.push(
+          `Reason: ${CAMPAIGN_SUSPEND_REASON_LABEL[campaign.suspendReasonCode]}`,
+        );
+      }
+      if (campaign.suspendNote) details.push(`Note: ${campaign.suspendNote}`);
+    }
+
+    await this.emailService.sendCampaignSuspension({
+      to: account.email,
+      displayName: account.name || 'Valued User',
+      campaignCode: campaign.code,
+      title: campaign.title ?? '',
+      outcome: suspended ? 'has been suspended' : 'has been resumed',
+      details,
+    });
   }
 
   private async markDecisionNotified(submissionId: string): Promise<void> {
