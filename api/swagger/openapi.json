@@ -701,7 +701,7 @@
             "description": "Someone else changed the status first"
           },
           "422": {
-            "description": "Already paid out, only completed is allowed"
+            "description": "Already paid out, only completed is allowed; or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -2630,6 +2630,54 @@
         ]
       }
     },
+    "/admin/audit-logs/{id}": {
+      "get": {
+        "operationId": "AuditLogController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a uuid"
+          },
+          "401": {
+            "description": "Token is missing, invalid or expired"
+          },
+          "403": {
+            "description": "Requires a whitelisted super-admin account"
+          },
+          "404": {
+            "description": "Audit log does not exist"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "One audit log, with its metadata",
+        "tags": [
+          "Admin-AuditLogs"
+        ]
+      }
+    },
     "/admin/campaign-reviews": {
       "get": {
         "description": "Open submissions of campaigns still PENDING_APPROVAL, oldest first. Use id as submissionId and campaignVersion as expectedCampaignVersion when calling /decision.",
@@ -2950,6 +2998,221 @@
           }
         ],
         "summary": "Approve, request changes or reject the latest open review",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
+    "/admin/campaigns": {
+      "get": {
+        "operationId": "AdminCampaignController_findAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ECampaignStatus"
+            }
+          },
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "description": "Exact campaign code",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/FilterResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AdminCampaignItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed filter"
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "List campaigns of every brand, paginated",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
+    "/admin/campaigns/{id}/suspend": {
+      "post": {
+        "description": "Freezes its collaborations (7025) and leaves the escrow untouched. The brand and creators currently working on it are emailed. Admins are reminded daily after 7 days; it never resumes by itself.",
+        "operationId": "AdminCampaignController_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendCampaignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Stale version or campaign is not approved (7000)"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Suspend an approved campaign for investigation",
+        "tags": [
+          "Admin-Campaign"
+        ]
+      }
+    },
+    "/admin/campaigns/{id}/resume": {
+      "post": {
+        "description": "Back to approved. Application, submission and publish deadlines that were still open at suspension move later by the suspended duration.",
+        "operationId": "AdminCampaignController_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeCampaignDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTransitionResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body"
+          },
+          "401": {
+            "description": "Invalid or expired session"
+          },
+          "403": {
+            "description": "Admin role/IP required"
+          },
+          "404": {
+            "description": "Campaign does not exist"
+          },
+          "409": {
+            "description": "Stale version or campaign is not suspended (7000)"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Resume a suspended campaign",
         "tags": [
           "Admin-Campaign"
         ]
@@ -5617,6 +5880,9 @@
           },
           "409": {
             "description": "Someone else changed the status first"
+          },
+          "422": {
+            "description": "Campaign is suspended (7025), a price is still proposed (9000), or already paid out"
           }
         },
         "security": [
@@ -5669,7 +5935,7 @@
             "description": "Collaboration not found, or not yours"
           },
           "422": {
-            "description": "Not pending, or price is below the campaign price"
+            "description": "Not pending, price is below the campaign price, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -5707,6 +5973,9 @@
           },
           "404": {
             "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "Not pending, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -5749,7 +6018,7 @@
             "description": "Collaboration not found, or not yours"
           },
           "422": {
-            "description": "No proposal, own proposal, or wallet cannot cover the difference"
+            "description": "No proposal, own proposal, wallet cannot cover the difference, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -5985,6 +6254,9 @@
           },
           "409": {
             "description": "Someone else changed the status first"
+          },
+          "422": {
+            "description": "Campaign is suspended (7025), not approved (7001) or past its deadline (7015), a price is still proposed (9000), or already paid out"
           }
         },
         "security": [
@@ -6037,7 +6309,7 @@
             "description": "Collaboration not found, or not yours"
           },
           "422": {
-            "description": "Not pending, or price is below the campaign price"
+            "description": "Not pending, price is below the campaign price, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -6075,6 +6347,9 @@
           },
           "404": {
             "description": "Collaboration not found, or not yours"
+          },
+          "422": {
+            "description": "Not pending, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -6116,7 +6391,7 @@
             "description": "Collaboration not found, or not yours"
           },
           "422": {
-            "description": "No proposal, own proposal, or brand wallet cannot cover the difference"
+            "description": "No proposal, own proposal, brand wallet cannot cover the difference, or campaign is suspended (7025)"
           }
         },
         "security": [
@@ -7771,7 +8046,8 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "description": "1 = collaboration disputed, 2 = new withdrawal, 3 = withdrawal overdue, 4 = campaign submitted for review"
       },
@@ -8425,6 +8701,98 @@
           "createdAt"
         ]
       },
+      "AuditLogDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EAuditLogCategory"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "fail_credentials",
+              "fail_ip",
+              "fail_otp",
+              "fail_locked",
+              "fail_device",
+              "otp_sent",
+              "logout",
+              "create",
+              "update",
+              "delete",
+              "approve",
+              "reject",
+              "request_changes",
+              "withdrawal_processing",
+              "withdrawal_release",
+              "withdrawal_complete",
+              "withdrawal_reject",
+              "withdrawal_fail"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "emailAttempted": {
+            "type": "string",
+            "nullable": true
+          },
+          "ipAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "userAgent": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceType": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "businessCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "Extra data of the event, keys depend on the action"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "action",
+          "accountId",
+          "emailAttempted",
+          "ipAddress",
+          "userAgent",
+          "resourceType",
+          "resourceId",
+          "businessCode",
+          "createdAt",
+          "metadata"
+        ]
+      },
       "CampaignReviewBrandItemDto": {
         "type": "object",
         "properties": {
@@ -8663,7 +9031,8 @@
               4,
               5,
               6,
-              7
+              7,
+              8
             ]
           },
           "brandName": {
@@ -8957,6 +9326,160 @@
           "approvedAt"
         ]
       },
+      "ECampaignStatus": {
+        "type": "number",
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "ECampaignSuspendReason": {
+        "type": "string",
+        "enum": [
+          "policy_violation",
+          "fraud_suspected"
+        ]
+      },
+      "AdminCampaignItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignStatus"
+              }
+            ]
+          },
+          "version": {
+            "type": "number",
+            "description": "Pass as expectedVersion on suspend/resume"
+          },
+          "applicationDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspendReasonCode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignSuspendReason"
+              }
+            ]
+          },
+          "suspendNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "brand": {
+            "$ref": "#/components/schemas/CampaignReviewBrandItemDto"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "status",
+          "version",
+          "applicationDeadline",
+          "suspendedAt",
+          "suspendReasonCode",
+          "suspendNote",
+          "brand"
+        ]
+      },
+      "SuspendCampaignDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the client holds"
+          },
+          "internalNote": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Admin-only note, kept in the audit log"
+          },
+          "reasonCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ECampaignSuspendReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Shown and emailed to the brand"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "reasonCode"
+        ]
+      },
+      "CampaignTransitionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "number",
+            "description": "Status after the transition"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version"
+        ]
+      },
+      "ResumeCampaignDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Version the client holds"
+          },
+          "internalNote": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Admin-only note, kept in the audit log"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
       "BrandProfileResponseDto": {
         "type": "object",
         "properties": {
@@ -9209,7 +9732,8 @@
               4,
               5,
               6,
-              7
+              7,
+              8
             ],
             "description": "Always DRAFT (1)"
           },
@@ -9229,18 +9753,6 @@
           "status",
           "version",
           "wizardStep"
-        ]
-      },
-      "ECampaignStatus": {
-        "type": "number",
-        "enum": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7
         ]
       },
       "ECampaignAction": {
@@ -9766,27 +10278,6 @@
         "required": [
           "expectedVersion",
           "reasonCode"
-        ]
-      },
-      "CampaignTransitionResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "number",
-            "description": "Status after the transition"
-          },
-          "version": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "version"
         ]
       },
       "CampaignAssetResponseDto": {

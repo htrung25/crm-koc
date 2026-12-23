@@ -84,6 +84,10 @@ export class CreatorCollaborationController {
   })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
   @ApiConflictResponse({ description: 'Someone else changed the status first' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Campaign is suspended (7025), not approved (7001) or past its deadline (7015), a price is still proposed (9000), or already paid out',
+  })
   async updateStatus(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,
@@ -107,7 +111,8 @@ export class CreatorCollaborationController {
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
   @ApiUnprocessableEntityResponse({
-    description: 'Not pending, or price is below the campaign price',
+    description:
+      'Not pending, price is below the campaign price, or campaign is suspended (7025)',
   })
   async proposePrice(
     @Request() request: { user: AuthenticatedAccount },
@@ -128,7 +133,7 @@ export class CreatorCollaborationController {
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
   @ApiUnprocessableEntityResponse({
     description:
-      'No proposal, own proposal, or brand wallet cannot cover the difference',
+      'No proposal, own proposal, brand wallet cannot cover the difference, or campaign is suspended (7025)',
   })
   async acceptPrice(
     @Request() request: { user: AuthenticatedAccount },
@@ -141,6 +146,9 @@ export class CreatorCollaborationController {
   @ApiOperation({ summary: 'Withdraw or decline the open price proposal' })
   @ApiOkResponse({ type: CollaborationDto })
   @ApiNotFoundResponse({ description: 'Collaboration not found, or not yours' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Not pending, or campaign is suspended (7025)',
+  })
   async withdrawPrice(
     @Request() request: { user: AuthenticatedAccount },
     @Param('id', ParseUUIDPipe) id: string,

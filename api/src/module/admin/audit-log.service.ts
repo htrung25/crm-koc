@@ -4,7 +4,12 @@ import {
   assertCreatedAtRange,
   applyCreatedAtRange,
 } from '../../common/util/list-query.util';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Transactional, runOnTransactionCommit } from 'typeorm-transactional';
@@ -155,5 +160,11 @@ export class AuditLogService {
     qb.addOrderBy('log.id', sortOrder);
 
     return paginate(qb, query);
+  }
+
+  async findOne(id: string): Promise<AuditLog> {
+    const log = await this.auditLog.findOneBy({ id });
+    if (!log) throw new NotFoundException('audit log does not exist');
+    return log;
   }
 }

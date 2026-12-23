@@ -41,6 +41,7 @@ export class EscrowExpiryProcessor
       await this.transitionService.rejectExpiredApplications();
       await this.escrowService.closeExpired();
       await this.transitionService.completeFinished();
+      await this.transitionService.remindOverdueSuspensions();
       return;
     }
     this.logger.warn(`job campaign không nhận diện được: ${job.name}`);

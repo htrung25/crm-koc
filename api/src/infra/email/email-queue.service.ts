@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { emailJobOptions } from '../queue/job-options';
 import {
   JOB_SEND_CAMPAIGN_DECISION,
+  JOB_SEND_CAMPAIGN_SUSPENSION,
   JOB_SEND_KYC_STATUS,
   JOB_SEND_OTP,
   JOB_SEND_WITHDRAWAL_OVERDUE,
@@ -13,6 +14,7 @@ import {
 import type { EKycStatus } from '../../common/enum/kyc.enum';
 import type {
   CampaignDecisionEmailJob,
+  CampaignSuspensionEmailJob,
   SendKycStatusJob,
   SendOtpJob,
   WithdrawalEmailJob,
@@ -59,9 +61,17 @@ export class EmailQueueService {
     );
   }
 
-  // Trùng jobId thì BullMQ trả job cũ; job cũ đã failed (còn giữ để chẩn đoán)
-  // sẽ chặn mọi lần enqueue lại, nên đưa nó chạy lại. Không reset attemptsMade:
-  // mỗi lượt reconcile chỉ thử thêm một lần, provider sập không thành bão retry.
+  async enqueueCampaignSuspension(
+    payload: CampaignSuspensionEmailJob,
+  ): Promise<void> {
+    const { campaignId, version, accountId } = payload;
+    await this.addOrRetry(
+      JOB_SEND_CAMPAIGN_SUSPENSION,
+      payload,
+      `${JOB_SEND_CAMPAIGN_SUSPENSION}-${campaignId}-${version}-${accountId}`,
+    );
+  }
+
   private async addOrRetry(
     name: string,
     payload: object,

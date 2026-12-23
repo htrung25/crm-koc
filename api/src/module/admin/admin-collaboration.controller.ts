@@ -98,7 +98,8 @@ export class AdminCollaborationController {
     description: 'Someone else changed the status first',
   })
   @ApiUnprocessableEntityResponse({
-    description: 'Already paid out, only completed is allowed',
+    description:
+      'Already paid out, only completed is allowed; or campaign is suspended (7025)',
   })
   async resolve(
     @Request() request: { user: AuthenticatedAccount },

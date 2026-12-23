@@ -214,6 +214,15 @@ export class CollaborationService {
     });
   }
 
+  private assertNotSuspended(campaign: Pick<Campaign, 'status'>): void {
+    if (campaign.status !== ECampaignStatus.SUSPENDED) return;
+    throw new UnprocessableEntityException({
+      businessCode: EBusinessCode.CAMPAIGN_SUSPENDED,
+      message:
+        'campaign is suspended, its collaborations cannot change until it is resumed',
+    });
+  }
+
   async assertSlotAvailable(campaign: Campaign): Promise<void> {
     const free = await this.escrowService.freeCents(campaign.id);
     // Campaign duyệt trước khi có bảng ký quỹ: không có gì để giữ chỗ cho creator.
@@ -484,18 +493,22 @@ export class CollaborationService {
       });
     }
 
-    // Nhận lời mời: campaign phải còn sống. Chỉ cạnh PENDING → ACTIVE; SUBMITTED
-    // → ACTIVE là trả bài cho việc đang dở, quá hạn vẫn phải làm tiếp được.
-    if (
-      collab.status === ECollaborationStatus.PENDING &&
-      next === ECollaborationStatus.ACTIVE &&
-      collab.campaignId
-    ) {
-      const campaign = await this.campaignRepository.findOneByOrFail({
-        id: collab.campaignId,
+    if (collab.campaignId) {
+      // FOR SHARE: admin tạm dừng song song phải chờ, không ai lọt qua sau khi kiểm.
+      const campaign = await this.campaignRepository.findOneOrFail({
+        where: { id: collab.campaignId },
+        lock: { mode: 'pessimistic_read' },
       });
-      this.assertCampaignApproved(campaign);
-      this.assertBeforeDeadline(campaign);
+      this.assertNotSuspended(campaign);
+      // Nhận lời mời: campaign phải còn sống. Chỉ cạnh PENDING → ACTIVE; SUBMITTED
+      // → ACTIVE là trả bài cho việc đang dở, quá hạn vẫn phải làm tiếp được.
+      if (
+        collab.status === ECollaborationStatus.PENDING &&
+        next === ECollaborationStatus.ACTIVE
+      ) {
+        this.assertCampaignApproved(campaign);
+        this.assertBeforeDeadline(campaign);
+      }
     }
 
     const patch: Partial<Collaboration> = { status: next };
@@ -644,6 +657,14 @@ export class CollaborationService {
     if (collab.status !== ECollaborationStatus.PENDING) {
       throw new UnprocessableEntityException(
         `price can only be negotiated while the collaboration is ${STATUS_LABEL[ECollaborationStatus.PENDING]}`,
+      );
+    }
+    if (collab.campaignId) {
+      this.assertNotSuspended(
+        await this.campaignRepository.findOneOrFail({
+          where: { id: collab.campaignId },
+          select: { id: true, status: true },
+        }),
       );
     }
     return collab;

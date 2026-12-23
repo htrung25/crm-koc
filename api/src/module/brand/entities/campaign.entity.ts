@@ -10,6 +10,7 @@ import {
 import {
   ECampaignObjective,
   ECampaignStatus,
+  ECampaignSuspendReason,
   ECompensationType,
   EPricingModel,
   EUsageRightsKind,
@@ -170,6 +171,18 @@ export class Campaign {
 
   @Column({ type: 'varchar', length: 1000, nullable: true })
   cancelNote: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  suspendedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  suspendReasonCode: ECampaignSuspendReason | null;
+
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  suspendNote: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  suspensionRemindedAt: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

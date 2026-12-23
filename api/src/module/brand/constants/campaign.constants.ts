@@ -4,6 +4,7 @@ import {
   ECampaignContentType,
   ECampaignRejectReason,
   ECampaignStatus,
+  ECampaignSuspendReason,
   EReviewDecision,
 } from '../../../common/enum/campaign.enum';
 import { ECollaborationStatus } from '../../../common/enum/collaboration-status.enum';
@@ -182,6 +183,18 @@ export const CAMPAIGN_REASON_RECRUITMENT_CLOSED = 'recruitment_closed';
 export const CAMPAIGN_REASON_CORE_REVISION = 'core_field_revision';
 
 export const CAMPAIGN_CANCEL_NOTE_MAX_LENGTH = 1000;
+export const CAMPAIGN_SUSPEND_NOTE_MAX_LENGTH = 1000;
+
+/** Tạm dừng quá chừng này ngày thì nhắc admin mỗi ngày; không tự mở lại hay huỷ. */
+export const MAX_CAMPAIGN_SUSPENSION_DAYS = 7;
+
+export const CAMPAIGN_SUSPEND_REASON_LABEL: Record<
+  ECampaignSuspendReason,
+  string
+> = {
+  [ECampaignSuspendReason.POLICY_VIOLATION]: 'Possible policy violation',
+  [ECampaignSuspendReason.FRAUD_SUSPECTED]: 'Suspected fraud',
+};
 
 /** Cột không thuộc nội dung nghiệp vụ nên không vào snapshot. */
 export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
@@ -199,6 +212,10 @@ export const CAMPAIGN_SNAPSHOT_EXCLUDED_COLUMNS = [
   'completedAt',
   'cancelReasonCode',
   'cancelNote',
+  'suspendedAt',
+  'suspendReasonCode',
+  'suspendNote',
+  'suspensionRemindedAt',
   'createdAt',
   'updatedAt',
 ];
@@ -254,6 +271,7 @@ export const CAMPAIGN_STATUS_LABEL: Record<ECampaignStatus, string> = {
   [ECampaignStatus.APPROVED]: 'approved',
   [ECampaignStatus.CANCELLED]: 'cancelled',
   [ECampaignStatus.COMPLETED]: 'completed',
+  [ECampaignStatus.SUSPENDED]: 'suspended',
 };
 
 export const ALL_CAMPAIGN_STATUSES = Object.values(ECampaignStatus).filter(
@@ -295,9 +313,13 @@ export const CAMPAIGN_TRANSITIONS: Record<
       ECampaignActorType.BRAND,
       ECampaignActorType.SYSTEM,
     ],
+    [ECampaignStatus.SUSPENDED]: [ECampaignActorType.ADMIN],
   },
   [ECampaignStatus.CANCELLED]: {},
   [ECampaignStatus.COMPLETED]: {},
+  [ECampaignStatus.SUSPENDED]: {
+    [ECampaignStatus.APPROVED]: [ECampaignActorType.ADMIN],
+  },
 };
 
 /** Tên hành động cho cạnh đã có endpoint; cạnh không có tên thì UI không thấy. */
