@@ -228,6 +228,15 @@ export class CampaignApplicationService {
     }
     await this.assertNoOpenCollaboration(campaign, creatorId);
 
+    // Brand có thể đã sửa giá và được duyệt lại sau khi màn hình này tải.
+    if (Number(campaign.cashUnitPrice) !== dto.expectedCashUnitPrice) {
+      throw new ConflictException({
+        businessCode: EBusinessCode.CAMPAIGN_PRICE_CHANGED,
+        message: 'the campaign price has changed, review it before applying',
+        cashUnitPrice: campaign.cashUnitPrice,
+      });
+    }
+
     try {
       return await this.applicationRepository.save(
         this.applicationRepository.create({

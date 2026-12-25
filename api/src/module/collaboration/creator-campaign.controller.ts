@@ -117,11 +117,15 @@ export class CreatorCampaignController {
   @Post('campaigns/:id/applications')
   @ApiOperation({ summary: 'Apply to a campaign' })
   @ApiCreatedResponse({ type: CampaignApplicationDto })
-  @ApiBadRequestResponse({ description: 'The campaign is your own' })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid body (expectedCashUnitPrice is required), or the campaign is your own',
+  })
   @ApiNotFoundResponse({ description: 'Campaign or creator profile not found' })
   @ApiConflictResponse({
     description:
-      'You already have a pending application or an open collaboration in this campaign',
+      'You already have a pending application or an open collaboration in this campaign, ' +
+      'or its price is no longer expectedCashUnitPrice (7026, current cashUnitPrice in body)',
   })
   @ApiUnprocessableEntityResponse({
     description:

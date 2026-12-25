@@ -464,11 +464,28 @@ export class CollaborationService {
     next: ECollaborationStatus,
     note?: string,
   ): Promise<Collaboration> {
-    const collab = await this.collaborationRepository.findOneBy({ id });
+    const found = await this.collaborationRepository.findOneBy({ id });
     // Không phải bên nào của hợp tác này thì trả 404 chứ không 403: 403 xác
     // nhận hợp tác có tồn tại, đủ để dò UUID.
-    if (!collab || !this.canSee(actor, collab)) {
+    if (!found || !this.canSee(actor, found)) {
       throw new NotFoundException('collaboration not found');
+    }
+
+    const campaign = found.campaignId
+      ? await this.campaignRepository.findOneOrFail({
+          where: { id: found.campaignId },
+          lock: { mode: 'pessimistic_read' },
+        })
+      : null;
+    // Đọc lại sau khi khoá
+    const collab = await this.collaborationRepository.findOneOrFail({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (collab.status !== found.status) {
+      throw new ConflictException(
+        'collaboration was changed by someone else, reload and try again',
+      );
     }
 
     this.assertTransition(collab.status, next, actor.role);
@@ -493,12 +510,7 @@ export class CollaborationService {
       });
     }
 
-    if (collab.campaignId) {
-      // FOR SHARE: admin tạm dừng song song phải chờ, không ai lọt qua sau khi kiểm.
-      const campaign = await this.campaignRepository.findOneOrFail({
-        where: { id: collab.campaignId },
-        lock: { mode: 'pessimistic_read' },
-      });
+    if (campaign) {
       this.assertNotSuspended(campaign);
       // Nhận lời mời: campaign phải còn sống. Chỉ cạnh PENDING → ACTIVE; SUBMITTED
       // → ACTIVE là trả bài cho việc đang dở, quá hạn vẫn phải làm tiếp được.
@@ -530,15 +542,7 @@ export class CollaborationService {
       Object.assign(patch, { resolutionNote: note, resolvedAt: new Date() });
     }
 
-    const result = await this.collaborationRepository.update(
-      { id, status: collab.status },
-      patch,
-    );
-    if (result.affected === 0) {
-      throw new ConflictException(
-        'collaboration was changed by someone else, reload and try again',
-      );
-    }
+    await this.collaborationRepository.update(id, patch);
 
     if (next === ECollaborationStatus.DISPUTED) {
       await notifyAdmins(this.collaborationRepository, [
@@ -604,6 +608,7 @@ export class CollaborationService {
   async acceptPrice(
     actor: CollaborationActor,
     id: string,
+    expectedPrice: number,
   ): Promise<Collaboration> {
     const collab = await this.findPendingFor(actor, id, true);
     if (collab.proposedPrice === null) {
@@ -613,6 +618,14 @@ export class CollaborationService {
       throw new UnprocessableEntityException(
         'the other party must accept your proposal',
       );
+    }
+    // Bên kia có thể đã đổi giá sau khi màn hình này tải.
+    if (BigInt(collab.proposedPrice) !== BigInt(expectedPrice)) {
+      throw new ConflictException({
+        businessCode: EBusinessCode.COLLABORATION_PRICE_CHANGED,
+        message: `the proposed price is now ${collab.proposedPrice}, review it before accepting`,
+        proposedPrice: collab.proposedPrice,
+      });
     }
 
     const delta = BigInt(collab.proposedPrice) - BigInt(collab.agreedPrice!);
