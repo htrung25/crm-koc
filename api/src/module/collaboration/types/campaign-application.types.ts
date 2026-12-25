@@ -3,9 +3,9 @@ import type { CampaignAsset } from '../../brand/entities/campaign-asset.entity';
 import type { CampaignDeliverable } from '../../brand/entities/campaign-deliverable.entity';
 import type {
   APPLICATION_LIST_FIELDS,
+  OPEN_CAMPAIGN_ASSET_FIELDS,
   OPEN_CAMPAIGN_DETAIL_FIELDS,
   OPEN_CAMPAIGN_LIST_FIELDS,
-  REFERENCE_FILE_FIELDS,
 } from '../constants/campaign-application.constants';
 import type { CampaignApplication } from '../entities/campaign-application.entity';
 
@@ -24,7 +24,16 @@ export type CampaignApplicationItem = Pick<
 export type OpenCampaignItem = Pick<
   Campaign,
   (typeof OPEN_CAMPAIGN_LIST_FIELDS)[number]
-> & { brandName: string | null; slots: CampaignSlots };
+> & {
+  brandName: string | null;
+  coverImageId: string | null;
+  slots: CampaignSlots;
+};
+
+export type OpenCampaignAssetItem = Pick<
+  CampaignAsset,
+  (typeof OPEN_CAMPAIGN_ASSET_FIELDS)[number]
+>;
 
 export interface OpenCampaignDetail {
   campaign: Pick<Campaign, (typeof OPEN_CAMPAIGN_DETAIL_FIELDS)[number]> & {
@@ -32,7 +41,8 @@ export interface OpenCampaignDetail {
   };
   deliverables: CampaignDeliverable[];
   slots: CampaignSlots;
-  referenceFiles: Pick<CampaignAsset, (typeof REFERENCE_FILE_FIELDS)[number]>[];
+  productImages: OpenCampaignAssetItem[];
+  referenceFiles: OpenCampaignAssetItem[];
   /** Hồ sơ gần nhất của creator đang xem; null nếu chưa nộp. */
   myApplication: CampaignApplicationItem | null;
 }

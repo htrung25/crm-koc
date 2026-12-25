@@ -6519,7 +6519,7 @@
         ],
         "responses": {
           "200": {
-            "description": "{ campaign, deliverables, slots, referenceFiles, myApplication }; referenceFiles are the current reference_file assets (id, position, originalName, mimeType, sizeBytes)"
+            "description": "{ campaign, deliverables, slots, productImages, referenceFiles, myApplication }; productImages and referenceFiles are the current assets of each kind by position (id, position, originalName, mimeType, sizeBytes)"
           },
           "404": {
             "description": "Campaign does not exist or is not approved"
@@ -6579,6 +6579,54 @@
           }
         ],
         "summary": "Download a current reference file of an approved campaign",
+        "tags": [
+          "Campaign Application"
+        ]
+      }
+    },
+    "/creator/campaigns/{id}/product-images/{assetId}": {
+      "get": {
+        "operationId": "CreatorCampaignController_readProductImage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Campaign is not approved, or the asset is not a current product image of it"
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Download a current product image of an approved campaign",
         "tags": [
           "Campaign Application"
         ]
@@ -10919,6 +10967,12 @@
             "type": "string",
             "nullable": true
           },
+          "coverImageId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "First product image; download it via /creator/campaigns/:id/product-images/:assetId"
+          },
           "slots": {
             "$ref": "#/components/schemas/CampaignSlotsDto"
           }
@@ -10936,6 +10990,7 @@
           "compensationType",
           "cashUnitPrice",
           "brandName",
+          "coverImageId",
           "slots"
         ]
       },

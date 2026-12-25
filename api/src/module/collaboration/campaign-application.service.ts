@@ -38,10 +38,10 @@ import { CollaborationService } from './collaboration.service';
 import {
   APPLICATION_LIST_FIELDS,
   APPLICATION_STATUS_LABEL,
+  OPEN_CAMPAIGN_ASSET_FIELDS,
   OPEN_CAMPAIGN_DETAIL_FIELDS,
   OPEN_CAMPAIGN_LIST_FIELDS,
   REAPPLY_COOLDOWN_HOURS,
-  REFERENCE_FILE_FIELDS,
 } from './constants/campaign-application.constants';
 import { OPEN_STATUSES } from './constants/collaboration.constants';
 import { ApplyCampaignDto } from './dto/apply-campaign.dto';
@@ -51,6 +51,7 @@ import { Collaboration } from './entities/collaboration.entity';
 import type {
   CampaignApplicationItem,
   CampaignSlots,
+  OpenCampaignAssetItem,
   OpenCampaignDetail,
   OpenCampaignItem,
 } from './types/campaign-application.types';
@@ -98,12 +99,16 @@ export class CampaignApplicationService {
       .addOrderBy('campaign.id', 'ASC');
 
     const page = await paginate(qb, query);
-    const slots = await this.slotsOf(page.data);
+    const [slots, covers] = await Promise.all([
+      this.slotsOf(page.data),
+      this.coverImagesOf(page.data.map((c) => c.id)),
+    ]);
     return {
       ...page,
       data: page.data.map(({ brand, ...campaign }) => ({
         ...campaign,
         brandName: brand?.brandName ?? null,
+        coverImageId: covers.get(campaign.id) ?? null,
         slots: slots.get(campaign.id)!,
       })),
     };
@@ -131,19 +136,14 @@ export class CampaignApplicationService {
       throw new NotFoundException('campaign does not exist');
     }
 
-    const [deliverables, referenceFiles, slots, myApplication] =
+    const [deliverables, productImages, referenceFiles, slots, myApplication] =
       await Promise.all([
         this.deliverableRepository.find({
           where: { campaignId: id },
           order: { position: 'ASC' },
         }),
-        this.assetRepository.find({
-          where: { campaignId: id, kind: ECampaignAssetKind.REFERENCE_FILE },
-          select: Object.fromEntries(
-            REFERENCE_FILE_FIELDS.map((field) => [field, true]),
-          ),
-          order: { position: 'ASC' },
-        }),
+        this.assetsOf(id, ECampaignAssetKind.PRODUCT_IMAGE),
+        this.assetsOf(id, ECampaignAssetKind.REFERENCE_FILE),
         this.slotsOf([found]),
         this.applicationRepository
           .createQueryBuilder('application')
@@ -158,24 +158,25 @@ export class CampaignApplicationService {
       campaign: { ...campaign, brandName: brand?.brandName ?? null },
       deliverables,
       slots: slots.get(id)!,
+      productImages,
       referenceFiles,
       myApplication,
     };
   }
 
-  async readReferenceFile(campaignId: string, assetId: string) {
+  async readAsset(
+    campaignId: string,
+    assetId: string,
+    kind: ECampaignAssetKind,
+  ) {
     const approved = await this.campaignRepository.existsBy({
       id: campaignId,
       status: ECampaignStatus.APPROVED,
     });
     const asset = approved
-      ? await this.assetRepository.findOneBy({
-          id: assetId,
-          campaignId,
-          kind: ECampaignAssetKind.REFERENCE_FILE,
-        })
+      ? await this.assetRepository.findOneBy({ id: assetId, campaignId, kind })
       : null;
-    if (!asset) throw new NotFoundException('reference file does not exist');
+    if (!asset) throw new NotFoundException('campaign asset does not exist');
     return {
       asset,
       streamResult: await this.storage.getStream(asset.storageKey),
@@ -421,6 +422,37 @@ export class CampaignApplicationService {
       throw await this.notPendingError(id, { brandId });
     }
     return this.applicationRepository.findOneByOrFail({ id });
+  }
+
+  private assetsOf(
+    campaignId: string,
+    kind: ECampaignAssetKind,
+  ): Promise<OpenCampaignAssetItem[]> {
+    return this.assetRepository.find({
+      where: { campaignId, kind },
+      select: Object.fromEntries(
+        OPEN_CAMPAIGN_ASSET_FIELDS.map((field) => [field, true]),
+      ),
+      order: { position: 'ASC' },
+    });
+  }
+
+  private async coverImagesOf(
+    campaignIds: string[],
+  ): Promise<Map<string, string>> {
+    if (!campaignIds.length) return new Map();
+    const covers = await this.assetRepository
+      .createQueryBuilder('asset')
+      .distinctOn(['asset.campaignId'])
+      .select(['asset.id', 'asset.campaignId'])
+      .where({
+        campaignId: In(campaignIds),
+        kind: ECampaignAssetKind.PRODUCT_IMAGE,
+      })
+      .orderBy('asset.campaignId')
+      .addOrderBy('asset.position')
+      .getMany();
+    return new Map(covers.map((asset) => [asset.campaignId, asset.id]));
   }
 
   // remaining = min(suất theo creator_count, suất ký quỹ trống còn trả được).

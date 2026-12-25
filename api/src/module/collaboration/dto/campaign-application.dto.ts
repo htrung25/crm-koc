@@ -113,6 +113,15 @@ export class OpenCampaignItemDto {
   @ApiProperty({ nullable: true, type: String })
   brandName: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description:
+      'First product image; download it via /creator/campaigns/:id/product-images/:assetId',
+  })
+  coverImageId: string | null;
+
   @ApiProperty({ type: CampaignSlotsDto })
   slots: CampaignSlotsDto;
 }
