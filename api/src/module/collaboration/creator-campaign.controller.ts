@@ -30,6 +30,7 @@ import {
 } from '@nestjs/swagger';
 import { ApiFilterResponse } from '../../common/dto/filter-response.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+import { ECampaignAssetKind } from '../../common/enum/campaign.enum';
 import { ERole } from '../../common/enum/roles.enum';
 import { JwtAuthGuard } from '../../security/jwt-auth.guard';
 import { Roles } from '../../security/roles.decorator';
@@ -78,8 +79,9 @@ export class CreatorCampaignController {
   })
   @ApiOkResponse({
     description:
-      '{ campaign, deliverables, slots, referenceFiles, myApplication }; ' +
-      'referenceFiles are the current reference_file assets (id, position, originalName, mimeType, sizeBytes)',
+      '{ campaign, deliverables, slots, productImages, referenceFiles, myApplication }; ' +
+      'productImages and referenceFiles are the current assets of each kind by position ' +
+      '(id, position, originalName, mimeType, sizeBytes)',
   })
   @ApiNotFoundResponse({
     description: 'Campaign does not exist or is not approved',
@@ -109,8 +111,41 @@ export class CreatorCampaignController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     return toAssetStreamFile(
-      await this.applicationService.readReferenceFile(id, assetId),
+      await this.applicationService.readAsset(
+        id,
+        assetId,
+        ECampaignAssetKind.REFERENCE_FILE,
+      ),
       response,
+    );
+  }
+
+  @Get('campaigns/:id/product-images/:assetId')
+  @ApiOperation({
+    summary: 'Download a current product image of an approved campaign',
+  })
+  @ApiOkResponse({
+    description: 'File stream',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Campaign is not approved, or the asset is not a current product image of it',
+  })
+  async readProductImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    return toAssetStreamFile(
+      await this.applicationService.readAsset(
+        id,
+        assetId,
+        ECampaignAssetKind.PRODUCT_IMAGE,
+      ),
+      response,
+      // Ảnh khoá khi APPROVED nên cache được; danh sách cuộn lại không tải lại.
+      'private, max-age=3600',
     );
   }
 

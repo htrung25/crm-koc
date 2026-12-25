@@ -40,8 +40,9 @@ export function toAssetStreamFile(
     streamResult: StorageStreamResult;
   },
   response: Response,
+  cacheControl = 'private, no-store',
 ): StreamableFile {
-  response.setHeader('Cache-Control', 'private, no-store');
+  response.setHeader('Cache-Control', cacheControl);
   response.setHeader('X-Content-Type-Options', 'nosniff');
   return new StreamableFile(payload.streamResult.stream as Readable, {
     type: payload.asset.mimeType,
